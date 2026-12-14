@@ -1,5 +1,6 @@
 import { an, card, S, solo } from '../build';
 import type { Day, MotionName } from '../types';
+import { parkStory } from './d01-park';
 
 // Day 1 - naming what you see: "I see a dog."
 const NOUNS: [string, MotionName, string][] = [
@@ -39,6 +40,7 @@ export const d01: Day = {
     { scene: { bg: 'road', layers: [], anim: 'day01/car' }, s: see('car') },
     { scene: { bg: 'sea', layers: [], anim: 'day01/fish' }, s: see('fish') },
   ],
+  scene: parkStory,
   chant: [see('dog'), see('cat'), see('cow'), see('duck')],
   cards: NOUNS.map(([n, m, bg]) => card(see(n), solo(`sticker/${n}`, bg, m), 'What do you see?', 'things')),
   tip: 'Play "I spy" all day: on a walk, in the car, at dinner. Point and say the whole sentence: "I see a bus!" Then let him point and say it. Praise every full sentence, even if a word is wrong.',

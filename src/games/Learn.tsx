@@ -5,6 +5,7 @@ import { L } from '../content/lines';
 import type { Card, StoryPage } from '../content/types';
 import { Big, Stage, WordCard, Words, useReader, wait } from '../ui/kit';
 import { useSession } from './common';
+import { ScenePlayer } from './ScenePlayer';
 
 /* ---------- Intro: the day's sentence recipe ---------- */
 export function Intro() {
@@ -27,8 +28,25 @@ export function Intro() {
   );
 }
 
-/* ---------- Story: animated pictures, read aloud, one after another ---------- */
+/* ---------- Story: a situation story if the day has one, else animated pictures ---------- */
 export function Story() {
+  const { day } = useSession();
+  if (day.scene) return <SceneStep />;
+  return <PictureStory />;
+}
+
+function SceneStep() {
+  const { day, talk, done } = useSession();
+  const [ready, setReady] = useState(false);
+  useEffect(() => { talk(L.story).then(() => setReady(true)); }, [talk]);
+  return (
+    <div className="step">
+      {ready ? <ScenePlayer story={day.scene!} onDone={() => done()} /> : <Stage scene={{ bg: day.scene!.bg, layers: [] }} />}
+    </div>
+  );
+}
+
+function PictureStory() {
   const { day, talk, done } = useSession();
   const [i, setI] = useState(0);
   const { lit, read } = useReader();

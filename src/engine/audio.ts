@@ -84,7 +84,10 @@ function fallbackSpeak(text: string, rate: number, words: string[], onWord: Word
 }
 
 /** Play one line. Resolves true when it finished, false if something else interrupted it. */
-export function say(text: string, opts: { words?: string[]; onWord?: WordTick; rate?: number } = {}): Promise<boolean> {
+/** the key a clip is stored under: Hoot's lines by text, other voices prefixed with the voice */
+export const clipKey = (text: string, voice = 'hoot') => audioKey(voice === 'hoot' ? normalize(text) : `${voice}|${normalize(text)}`);
+
+export function say(text: string, opts: { words?: string[]; onWord?: WordTick; rate?: number; voice?: string } = {}): Promise<boolean> {
   const my = ++token;
   player?.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -93,7 +96,7 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
   const words = opts.words ?? clean.split(' ');
   const rate = opts.rate ?? 1;
   return new Promise((res) => {
-    const src = `${BASE}audio/${audioKey(clean)}.m4a`;
+    const src = `${BASE}audio/${clipKey(clean, opts.voice)}.m4a`;
     let started = false;
     const fail = () => { if (!started && my === token) fallbackSpeak(clean, rate, words, opts.onWord, my).then(res); };
     player.onerror = fail;

@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { audioKey, normalize } from '../src/engine/hash.ts';
+import type { Voice } from '../src/content/types.ts';
 import { DAYS } from '../src/content/course.ts';
 import { CHEER, L, PRAISE } from '../src/content/lines.ts';
 import type { Sentence } from '../src/content/types.ts';
@@ -34,9 +35,20 @@ function pickVoice(): string {
 
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
-function allLines(): string[] {
-  const lines = new Set<string>();
-  const add = (t: string) => lines.add(normalize(t));
+/* each voice = the same Mac voice shaped differently (pitch, speed) */
+const SHAPE: Record<Voice, string> = {
+  hoot: '',
+  // a young child: higher pitch, a touch quicker
+  kid: 'aresample=44100,asetrate=44100*1.28,aresample=44100,atempo=0.84,',
+  // Mum: a little warmer and lower than Hoot
+  mum: 'aresample=44100,asetrate=44100*0.93,aresample=44100,atempo=1.06,',
+};
+const keyOf = (text: string, voice: Voice) => audioKey(voice === 'hoot' ? normalize(text) : `${voice}|${normalize(text)}`);
+
+function allLines(): [string, Voice][] {
+  const lines = new Map<string, [string, Voice]>();
+  const addV = (t: string, v: Voice) => lines.set(`${v}|${normalize(t)}`, [normalize(t), v]);
+  const add = (t: string) => addV(t, 'hoot');
   Object.values(L).forEach(add);
   [...PRAISE, ...CHEER].forEach(add);
   for (const d of DAYS) {
@@ -50,8 +62,12 @@ function allLines(): string[] {
     d.cards.forEach((c) => add(c.ask));
     // the train game says "Find this word: <word>"
     d.cards.forEach((c) => c.s.words.forEach((w) => add(`${L.findWord} ${w.t}`)));
+    for (const b of d.scene?.beats || []) {
+      if (b.do === 'say') addV(b.s ? sentence(b.s) : b.text || '', b.voice);
+      if (b.do === 'ask') { addV(b.text, b.voice); add(sentence(b.s)); b.s.words.forEach((w) => add(w.t)); }
+    }
   }
-  return [...lines].filter(Boolean);
+  return [...lines.values()].filter(([t]) => t);
 }
 
 const voice = pickVoice();
@@ -60,19 +76,19 @@ const lines = allLines();
 const tmp = join(tmpdir(), 'sentence-train-voice');
 mkdirSync(tmp, { recursive: true });
 let made = 0;
-for (const text of lines) {
-  const key = audioKey(text);
+for (const [text, v] of lines) {
+  const key = keyOf(text, v);
   const out = join(OUT, `${key}.m4a`);
   if (existsSync(out) && !force) continue;
   const aiff = join(tmp, `${key}.aiff`);
   // slightly slower than normal speech: clear for a 4-year-old, still natural
   execFileSync('say', ['-v', voice, '-r', '165', '-o', aiff, text]);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', aiff, '-af', 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,apad=pad_dur=0.12', '-c:a', 'aac', '-b:a', '64k', '-ac', '1', out]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', aiff, '-af', SHAPE[v] + 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,apad=pad_dur=0.12', '-c:a', 'aac', '-b:a', '64k', '-ac', '1', out]);
   rmSync(aiff);
   made++;
 }
 // clips no longer used by any line
-const keep = new Set(lines.map((t) => `${audioKey(t)}.m4a`));
+const keep = new Set(lines.map(([t, v]) => `${keyOf(t, v)}.m4a`));
 const stale = readdirSync(OUT).filter((f) => f.endsWith('.m4a') && !keep.has(f));
 console.log(`voice: ${voice} | lines: ${lines.length} | recorded now: ${made} | unused clips: ${stale.length}${stale.length ? ' (delete with --prune)' : ''}`);
 if (args.includes('--prune')) stale.forEach((f) => rmSync(join(OUT, f)));
