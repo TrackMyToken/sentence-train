@@ -1,0 +1,154 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { say, sayName, stop } from '../engine/audio';
+import { getProgress, markPlayedToday, update, useProgress } from '../engine/store';
+import { DAYS } from '../content/course';
+import { L, PRAISE } from '../content/lines';
+import type { Card, Day } from '../content/types';
+import { Chant, Echo, Intro, Story } from '../games/Learn';
+import { Find, Silly, Talk, Train } from '../games/Play';
+import { Session, useSession as useSessionApi, type SessionApi, type StepResult } from '../games/common';
+import { Big, Confetti, OwlSays, Pic, pick, shuffle, type Mood } from '../ui/kit';
+
+type Step =
+  | { k: 'intro' }
+  | { k: 'recap'; card: Card; others: Card[] }
+  | { k: 'story' }
+  | { k: 'echo'; cards: Card[]; extra?: boolean }
+  | { k: 'chant' }
+  | { k: 'find'; card: Card; others: Card[] }
+  | { k: 'train'; card: Card }
+  | { k: 'silly'; card: Card; shown: Card['s'] }
+  | { k: 'talk'; cards: Card[] }
+  | { k: 'reward' };
+
+const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => x.id !== c.id && x.group === c.group)).slice(0, n);
+
+/** today's lesson: a fixed teaching arc with games drawn fresh each time */
+function plan(day: Day): Step[] {
+  const cards = shuffle(day.cards);
+  const steps: Step[] = [{ k: 'intro' }];
+  // recap: earlier days' sentences he missed most, then random ones
+  const earlier = DAYS.filter((d) => d.n < day.n).flatMap((d) => d.cards);
+  if (earlier.length) {
+    const seen = getProgress().seen;
+    const ranked = shuffle(earlier).sort((a, b) => (seen[b.id]?.miss || 0) - (seen[a.id]?.miss || 0));
+    ranked.slice(0, 3).forEach((c) => steps.push({ k: 'recap', card: c, others: others(earlier, c, 2) }));
+  }
+  steps.push({ k: 'story' }, { k: 'echo', cards: cards.slice(0, 3) }, { k: 'chant' });
+  const playCards = shuffle(day.cards);
+  const at = (i: number) => playCards[i % playCards.length];
+  steps.push(
+    { k: 'find', card: at(0), others: others(day.cards, at(0), 2) },
+    { k: 'train', card: at(1) },
+    { k: 'silly', card: at(2), shown: Math.random() < 0.5 ? at(2).s : others(day.cards, at(2), 1)[0].s },
+    { k: 'find', card: at(3), others: others(day.cards, at(3), 2) },
+    { k: 'train', card: at(4) },
+    { k: 'silly', card: at(5), shown: Math.random() < 0.5 ? at(5).s : others(day.cards, at(5), 1)[0].s },
+    { k: 'find', card: at(6), others: others(day.cards, at(6), 2) },
+  );
+  steps.push({ k: 'talk', cards: shuffle(day.cards).slice(0, 4) }, { k: 'reward' });
+  return steps;
+}
+
+export function SessionScreen({ day, onExit }: { day: Day; onExit: () => void }) {
+  const progress = useProgress();
+  const [steps, setSteps] = useState(() => plan(day));
+  const [at, setAt] = useState(0);
+  const [bubble, setBubble] = useState<{ text: string; mood: Mood }>({ text: '', mood: 'talk' });
+  const [talking, setTalking] = useState(false);
+  const missed = useRef<string[]>([]);
+  const step = steps[at];
+
+  const talk = useCallback(async (text: string, mood: Mood = 'talk') => {
+    setBubble({ text, mood });
+    setTalking(true);
+    const ok = await say(text);
+    if (ok) setTalking(false);
+    return ok;
+  }, []);
+  const show = useCallback((text: string, mood: Mood = 'talk') => setBubble({ text, mood }), []);
+  const praise = useCallback(async () => {
+    const p = pick(PRAISE);
+    setBubble({ text: progress.name && Math.random() < 0.5 ? `${p} ${progress.name}!` : p, mood: 'happy' });
+    setTalking(true);
+    const ok = await say(p);
+    if (ok && progress.name && Math.random() < 0.5) await sayName();
+    setTalking(false);
+    return ok;
+  }, [progress.name]);
+
+  const done = useCallback((r?: StepResult) => {
+    stop();
+    if (r?.missed.length) missed.current.push(...r.missed);
+    const n = at;
+    // before "Your turn", replay the sentences he found hard (once per lesson)
+    if (steps[n + 1]?.k === 'talk' && missed.current.length && !steps.some((s) => s.k === 'echo' && s.extra)) {
+      const hard = [...new Set(missed.current)].map((id) => day.cards.find((c) => c.id === id)).filter(Boolean) as Card[];
+      if (hard.length) setSteps((ss) => [...ss.slice(0, n + 1), { k: 'echo', cards: hard.slice(0, 3), extra: true }, ...ss.slice(n + 1)]);
+    }
+    setAt(n + 1);
+  }, [at, steps, day.cards]);
+
+  const api: SessionApi = useMemo(() => ({ day, talk, show, praise, done }), [day, talk, show, praise, done]);
+
+  const finish = () => {
+    const stars = Math.max(1, 3 - Math.floor(new Set(missed.current).size / 2));
+    markPlayedToday();
+    update((p) => ({
+      ...p,
+      done: { ...p.done, [day.id]: { stars: Math.max(stars, p.done[day.id]?.stars || 0), at: new Date().toISOString() } },
+      stickers: p.stickers.includes(day.sticker) ? p.stickers : [...p.stickers, day.sticker],
+    }));
+    onExit();
+  };
+
+  let body: React.ReactNode = null;
+  if (step) {
+    switch (step.k) {
+      case 'intro': body = <Intro />; break;
+      case 'recap': body = <Find card={step.card} others={step.others} />; break;
+      case 'story': body = <Story />; break;
+      case 'echo': body = <Echo cards={step.cards} />; break;
+      case 'chant': body = <Chant />; break;
+      case 'find': body = <Find card={step.card} others={step.others} />; break;
+      case 'train': body = <Train card={step.card} />; break;
+      case 'silly': body = <Silly card={step.card} shown={step.shown} />; break;
+      case 'talk': body = <Talk cards={step.cards} name={progress.name} />; break;
+      case 'reward': body = <Reward day={day} onFinish={finish} />; break;
+    }
+  }
+
+  return (
+    <Session.Provider value={api}>
+      <div className="screen session">
+        <header className="bar">
+          <button className="round" aria-label="Back to the map" onClick={() => { stop(); onExit(); }}>✕</button>
+          <div className="progress"><motion.i animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
+          <span className="daytag">Day {day.n}</span>
+        </header>
+        <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} onOwl={() => bubble.text && talk(bubble.text, bubble.mood)} />
+        <AnimatePresence mode="wait">
+          <motion.main key={at} className="body" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }} transition={{ duration: 0.25 }}>
+            {body}
+          </motion.main>
+        </AnimatePresence>
+      </div>
+    </Session.Provider>
+  );
+}
+
+function Reward({ day, onFinish }: { day: Day; onFinish: () => void }) {
+  const { talk } = useSessionApi();
+  useEffect(() => { talk(L.reward, 'wow'); }, [talk]);
+  return (
+    <div className="step reward">
+      <Confetti n={40} />
+      <motion.div className="newsticker" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 160, damping: 9, delay: 0.3 }}>
+        <Pic k={day.sticker} />
+      </motion.div>
+      <h2>Day {day.n} done!</h2>
+      <div className="actions"><Big onClick={onFinish}>To my map 🗺️</Big></div>
+    </div>
+  );
+}

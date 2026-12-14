@@ -1,0 +1,60 @@
+import { d01 } from './days/d01';
+import type { Day, Unit } from './types';
+
+export const UNITS: Unit[] = [
+  { n: 1, title: 'Naming and describing', colour: '#ff8a3d' },
+  { n: 2, title: 'Who is doing what', colour: '#2fb36d' },
+  { n: 3, title: 'Where and how many', colour: '#8a5cf6' },
+  { n: 4, title: 'Me, you and things I have', colour: '#2f8fd8' },
+  { n: 5, title: 'Yesterday and tomorrow', colour: '#e8478b' },
+  { n: 6, title: 'Asking and telling stories', colour: '#f0b400' },
+];
+
+/** days that are built; the map shows the rest of the course as "coming soon" */
+export const DAYS: Day[] = [d01];
+
+/** planned course, so the map can show the whole path */
+export const PLAN: { unit: number; title: string }[] = [
+  { unit: 1, title: 'I see a…' },
+  { unit: 1, title: 'This is a…' },
+  { unit: 1, title: 'It is big!' },
+  { unit: 1, title: 'Review' },
+  { unit: 1, title: 'The ball is red' },
+  { unit: 1, title: 'I am happy' },
+  { unit: 1, title: 'He / she is…' },
+  { unit: 1, title: 'Review' },
+  { unit: 2, title: 'The dog is running' },
+  { unit: 2, title: 'They are dancing' },
+  { unit: 2, title: 'The boy is eating an apple' },
+  { unit: 2, title: 'Review' },
+  { unit: 2, title: 'I like… / I don’t like…' },
+  { unit: 2, title: 'He likes…' },
+  { unit: 2, title: 'I can… / I can’t…' },
+  { unit: 2, title: 'Review' },
+  { unit: 3, title: 'On, in, under' },
+  { unit: 3, title: 'Next to, behind' },
+  { unit: 3, title: 'Where is the cat?' },
+  { unit: 3, title: 'Review' },
+  { unit: 3, title: 'One cat, two cats' },
+  { unit: 3, title: 'A big red ball' },
+  { unit: 3, title: 'The cat and the dog' },
+  { unit: 3, title: 'Review' },
+  { unit: 4, title: 'I have a…' },
+  { unit: 4, title: 'My / your' },
+  { unit: 4, title: 'This / that' },
+  { unit: 4, title: 'Review' },
+  { unit: 4, title: 'Can I have…? Please!' },
+  { unit: 4, title: 'Is it…? Yes, it is!' },
+  { unit: 4, title: 'Review' },
+  { unit: 5, title: 'I played (yesterday)' },
+  { unit: 5, title: 'I went, I ate, I saw' },
+  { unit: 5, title: 'Review' },
+  { unit: 5, title: 'I will… (tomorrow)' },
+  { unit: 5, title: 'Review' },
+  { unit: 6, title: 'Because…' },
+  { unit: 6, title: 'First, then, last' },
+  { unit: 6, title: 'Tell me a story' },
+  { unit: 6, title: 'Big review party' },
+];
+
+export const dayById = (id: string) => DAYS.find((d) => d.id === id);

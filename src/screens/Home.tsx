@@ -1,0 +1,90 @@
+import { motion } from 'motion/react';
+import { useEffect } from 'react';
+import { say } from '../engine/audio';
+import { useProgress } from '../engine/store';
+import { DAYS, PLAN, UNITS } from '../content/course';
+import { L } from '../content/lines';
+import { Big, Owl, Pic } from '../ui/kit';
+
+export function Home({ onPlay, onStickers, onGrownups }: { onPlay: (dayId: string) => void; onStickers: () => void; onGrownups: () => void }) {
+  const p = useProgress();
+  const next = DAYS.find((d) => !p.done[d.id]) || DAYS[DAYS.length - 1];
+  const doneCount = Object.keys(p.done).length;
+
+  useEffect(() => {
+    if (p.lastDay) say(L.welcomeBack);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  let unit = 0;
+  return (
+    <div className="screen home">
+      <header className="bar">
+        <h1>Sentence Train</h1>
+        {p.streak > 0 && <span className="pill flame">🔥 {p.streak}</span>}
+        <button className="pill" onClick={onStickers}>⭐ {p.stickers.length}</button>
+      </header>
+
+      <motion.section className="today" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+        <Owl mood="happy" talking={false} onClick={() => say(L.welcome)} />
+        <div className="todaytext">
+          <small>{p.name ? `Hi ${p.name}! ` : ''}Today · Day {next.n}</small>
+          <b>{next.title}</b>
+        </div>
+        <Big onClick={() => onPlay(next.id)}>▶ Play</Big>
+      </motion.section>
+
+      <div className="path">
+        {PLAN.map((d, i) => {
+          const built = DAYS.find((x) => x.n === i + 1);
+          const res = built && p.done[built.id];
+          const isNext = built && built.id === next.id && !res;
+          const head = d.unit !== unit ? UNITS[d.unit - 1] : null;
+          unit = d.unit;
+          const side = Math.sin(i * 0.9) * 28;
+          return (
+            <div key={i}>
+              {head && <div className="unit" style={{ background: head.colour }}>Unit {head.n} · {head.title}</div>}
+              <div className="stop" style={{ transform: `translateX(${side}%)` }}>
+                <motion.button
+                  className={`node ${res ? 'done' : isNext ? 'next' : built ? 'open' : 'locked'} ${d.title === 'Review' ? 'review' : ''}`}
+                  style={{ ['--c' as string]: UNITS[d.unit - 1].colour }}
+                  animate={isNext ? { scale: [1, 1.08, 1] } : {}}
+                  transition={{ repeat: Infinity, duration: 1.4 }}
+                  disabled={!built}
+                  onClick={() => built && onPlay(built.id)}
+                >
+                  {res ? '★'.repeat(res.stars) : d.title === 'Review' ? '🔁' : i + 1}
+                </motion.button>
+                <span className="nodelabel">{built ? d.title : `${d.title} · soon`}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <footer className="homefoot">
+        <span>{doneCount} of {PLAN.length} days</span>
+        <button className="link" onClick={onGrownups}>For grown-ups</button>
+      </footer>
+    </div>
+  );
+}
+
+export function Stickers({ onBack }: { onBack: () => void }) {
+  const p = useProgress();
+  const slots = Math.max(12, p.stickers.length);
+  return (
+    <div className="screen stickers">
+      <header className="bar">
+        <button className="round" onClick={onBack} aria-label="Back">←</button>
+        <h1>My stickers</h1>
+      </header>
+      <div className="book">
+        {Array.from({ length: slots }, (_, i) => (
+          <div key={i} className="slot">{p.stickers[i] ? <Pic k={p.stickers[i]} /> : <span>?</span>}</div>
+        ))}
+      </div>
+    </div>
+  );
+}

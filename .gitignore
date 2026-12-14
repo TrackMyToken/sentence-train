@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+*.local
+# raw downloads from ChatGPT and recordings; only processed files in public/ are committed
+raw/
+# never commit personal pictures (child's face) - they live only on the device
+private/
+tsconfig.tsbuildinfo
