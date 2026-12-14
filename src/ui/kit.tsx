@@ -8,10 +8,11 @@ const BASE = import.meta.env.BASE_URL;
 /* ---------- pictures ---------- */
 /** Until a picture is drawn in ChatGPT, a placeholder emoji keeps development moving. */
 const PLACEHOLDER: Record<string, string> = {
-  'icon/me': '🙋', 'icon/eyes': '👀', 'icon/star': '⭐',
-  'owl/talk': '🦉', 'owl/happy': '🦉', 'owl/think': '🦉', 'owl/wow': '🦉',
+  'icon/star': '⭐',
 };
 const personal: Record<string, string> = {}; // art keys replaced on this device (child's own character pictures)
+/** pictures a grown-up may replace on the device with their own child's cartoon */
+export const PERSONAL_ART: [string, string][] = [['icon/me', '"I / me" (pointing at self)']];
 export function setPersonalArt(key: string, url: string | null) {
   if (url) personal[key] = url;
   else delete personal[key];

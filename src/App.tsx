@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { setMuted, setNameClip, unlockAudio } from './engine/audio';
 import { getProgress, loadBlob } from './engine/store';
 import { dayById } from './content/course';
+import { PERSONAL_ART, setPersonalArt } from './ui/kit';
 import { Grownups } from './screens/Grownups';
 import { Home, Stickers } from './screens/Home';
 import { SessionScreen } from './screens/SessionScreen';
@@ -14,6 +15,7 @@ export default function App() {
   useEffect(() => {
     setMuted(getProgress().muted);
     loadBlob('name').then((b) => b && setNameClip(URL.createObjectURL(b)));
+    PERSONAL_ART.forEach(([k]) => loadBlob(`art:${k}`).then((b) => b && setPersonalArt(k, URL.createObjectURL(b))));
     // iPhone: sound may only start after a tap
     const unlock = () => unlockAudio();
     window.addEventListener('pointerdown', unlock, { once: true });

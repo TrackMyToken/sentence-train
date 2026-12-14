@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { setMuted, setNameClip } from '../engine/audio';
 import { saveBlob, update, useProgress } from '../engine/store';
+import { PERSONAL_ART, setPersonalArt, Pic } from '../ui/kit';
 import { DAYS } from '../content/course';
 
 const ROLES: [string, string][] = [['who', 'who'], ['doing', 'is / doing'], ['thing', 'thing'], ['desc', 'describing'], ['where', 'where'], ['small', 'small words'], ['ask', 'question']];
@@ -56,6 +57,24 @@ export function Grownups({ onBack }: { onBack: () => void }) {
         <p>Record yourself saying their name, and Hoot will use it when praising them.</p>
         <button className="btn" onClick={record}>{rec === 'on' ? '⏹ Stop' : '🎙️ Record the name'}</button>
         <span className="note">{rec === 'saved' ? ' Saved on this phone.' : rec === 'no' ? ' The microphone is not available here.' : ''}</span>
+
+        <h2>Your child in the pictures</h2>
+        <p>Make a cartoon of your child in ChatGPT (same picture-book style, plain white background) and add it here. It replaces the cartoon kid in the lessons. It is stored only on this phone and never uploaded.</p>
+        <div className="personal">
+          {PERSONAL_ART.map(([key, label]) => (
+            <label key={key} className="pa">
+              <span className="pathumb"><Pic k={key} /></span>
+              <span>{label}</span>
+              <input type="file" accept="image/*" onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                await saveBlob(`art:${key}`, f);
+                setPersonalArt(key, URL.createObjectURL(f));
+                update((x) => ({ ...x }));
+              }} />
+            </label>
+          ))}
+        </div>
 
         <h2>Sound</h2>
         <label className="row"><input type="checkbox" checked={!p.muted} onChange={(e) => { setMuted(!e.target.checked); update((x) => ({ ...x, muted: !e.target.checked })); }} /> Hoot's voice and sounds</label>
