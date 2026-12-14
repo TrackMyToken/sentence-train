@@ -4,7 +4,9 @@ import { say, sayName, stop } from '../engine/audio';
 import { getProgress, markPlayedToday, update, useProgress } from '../engine/store';
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
-import type { Card, Day } from '../content/types';
+import type { Card, Day, SceneStory } from '../content/types';
+import { buildEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, talkEpisode } from '../content/practice';
+import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
 import { Session, useSession as useSessionApi, type SessionApi, type StepResult } from '../games/common';
@@ -20,6 +22,7 @@ type Step =
   | { k: 'train'; card: Card }
   | { k: 'silly'; card: Card; shown: Card['s'] }
   | { k: 'talk'; cards: Card[] }
+  | { k: 'scene'; story: SceneStory; label: string; caption: string; extra?: boolean }
   | { k: 'reward' };
 
 const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => x.id !== c.id && x.group === c.group)).slice(0, n);
@@ -34,6 +37,22 @@ function plan(day: Day): Step[] {
     const seen = getProgress().seen;
     const ranked = shuffle(earlier).sort((a, b) => (seen[b.id]?.miss || 0) - (seen[a.id]?.miss || 0));
     ranked.slice(0, 3).forEach((c) => steps.push({ k: 'recap', card: c, others: others(earlier, c, 2) }));
+  }
+  if (day.world) {
+    // the whole lesson happens in the day's place, with Leo and Mum
+    const w = day.world;
+    const sc = (story: SceneStory, label: string, caption: string): Step => ({ k: 'scene', story, label, caption });
+    steps.push(
+      { k: 'story' },
+      sc(echoEpisode(cards.slice(0, 3), w), 'echo', 'Say it with Leo!'),
+      sc(chantEpisode(day, w), 'chant', 'Clap and chant!'),
+      sc(findEpisode(day, w), 'find', 'Find it in the park!'),
+      sc(buildEpisode(day, w), 'build', 'Help Leo say it!'),
+      sc(judgeEpisode(day, w), 'judge', 'Is Leo right?'),
+      sc(talkEpisode(day, w), 'talk', 'Your turn to talk!'),
+      { k: 'reward' },
+    );
+    return steps;
   }
   steps.push({ k: 'story' }, { k: 'echo', cards: cards.slice(0, 3) }, { k: 'chant' });
   const playCards = shuffle(day.cards);
@@ -83,9 +102,14 @@ export function SessionScreen({ day, onExit }: { day: Day; onExit: () => void })
     if (r?.missed.length) missed.current.push(...r.missed);
     const n = at;
     // before "Your turn", replay the sentences he found hard (once per lesson)
-    if (steps[n + 1]?.k === 'talk' && missed.current.length && !steps.some((s) => s.k === 'echo' && s.extra)) {
+    const nx = steps[n + 1];
+    const isTalk = nx && (nx.k === 'talk' || (nx.k === 'scene' && nx.label === 'talk'));
+    if (isTalk && missed.current.length && !steps.some((s) => (s.k === 'echo' || s.k === 'scene') && s.extra)) {
       const hard = [...new Set(missed.current)].map((id) => day.cards.find((c) => c.id === id)).filter(Boolean) as Card[];
-      if (hard.length) setSteps((ss) => [...ss.slice(0, n + 1), { k: 'echo', cards: hard.slice(0, 3), extra: true }, ...ss.slice(n + 1)]);
+      const again: Step = day.world
+        ? { k: 'scene', story: echoEpisode(hard.slice(0, 3), day.world), label: 'echo', caption: 'Let’s practise these again!', extra: true }
+        : { k: 'echo', cards: hard.slice(0, 3), extra: true };
+      if (hard.length) setSteps((ss) => [...ss.slice(0, n + 1), again, ...ss.slice(n + 1)]);
     }
     setAt(n + 1);
   }, [at, steps, day.cards]);
@@ -115,6 +139,7 @@ export function SessionScreen({ day, onExit }: { day: Day; onExit: () => void })
       case 'train': body = <Train card={step.card} />; break;
       case 'silly': body = <Silly card={step.card} shown={step.shown} />; break;
       case 'talk': body = <Talk cards={step.cards} name={progress.name} />; break;
+      case 'scene': body = <SceneStep key={at} story={step.story} caption={step.caption} />; break;
       case 'reward': body = <Reward day={day} onFinish={finish} />; break;
     }
   }
@@ -135,6 +160,18 @@ export function SessionScreen({ day, onExit }: { day: Day; onExit: () => void })
         </AnimatePresence>
       </div>
     </Session.Provider>
+  );
+}
+
+/** one practice episode played in the story world */
+function SceneStep({ story, caption }: { story: SceneStory; caption: string }) {
+  const { show, done } = useSessionApi();
+  const misses = useRef<string[]>([]);
+  useEffect(() => { show(caption, 'happy'); }, [show, caption]);
+  return (
+    <div className="step">
+      <ScenePlayer story={story} practice onMiss={(c) => misses.current.push(c)} onDone={() => done({ missed: misses.current })} />
+    </div>
   );
 }
 

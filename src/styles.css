@@ -66,13 +66,20 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .stage.scene { aspect-ratio: 16 / 10; background: #cfefff; }
 .actor { position: absolute; transform: translateX(-50%); }
 .actor .pic { width: 100%; }
-.sbubble { position: absolute; transform: translateX(-50%); background: #fff; border-radius: 16px; padding: 6px 10px; font-weight: 800; font-size: 4.6cqw; line-height: 1.15; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); max-width: 62%; width: max-content; z-index: 10; text-align: center; transform-origin: 50% 100%; }
+.banchor { position: absolute; transform: translateX(-50%); z-index: 10; width: max-content; max-width: 66%; }
+.sbubble { position: relative; background: #fff; border-radius: 16px; padding: 6px 10px; font-weight: 800; font-size: 4.6cqw; line-height: 1.15; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); text-align: center; transform-origin: 50% 100%; }
 .sbubble .tail { position: absolute; bottom: -9px; width: 0; height: 0; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; margin-left: -9px; }
 .sbubble.narr { background: #fff8d6; display: flex; align-items: center; gap: 6px; font-size: 4.2cqw; }
 .narrowl { width: 9cqw; flex: none; }
 .bwords { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .bw { color: #fff; border-radius: 8px; padding: 0 6px; transition: transform .15s; }
 .bw.lit { transform: scale(1.18); box-shadow: 0 0 0 3px var(--sun); }
+.actor.tap { cursor: pointer; }
+.actor.tap .pic { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 3px var(--sun)); }
+.stage.finding { box-shadow: 0 0 0 5px var(--sun), 0 8px 0 rgba(0, 0, 0, .12); }
+.bw.slot { min-width: 9cqw; opacity: .55; border: 2px dashed #fff; }
+.sceneline .hint.big { font-size: 24px; opacity: 1; }
+.skip { align-self: flex-end; margin-top: auto; color: #fff; font-weight: 700; opacity: .8; padding: 10px 6px; font-size: 16px; }
 .sceneline { min-height: 96px; display: flex; align-items: center; justify-content: center; }
 .sceneline .hint { color: #fff; font-weight: 800; font-size: 20px; opacity: .85; }
 .ask { margin-top: 10px; background: rgba(255, 255, 255, .22); border-radius: 22px; padding: 10px; display: flex; flex-direction: column; }

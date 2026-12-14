@@ -1,5 +1,6 @@
 import { an, card, S, solo } from '../build';
-import type { Day, MotionName } from '../types';
+import type { Day, Home, MotionName } from '../types';
+import { PARK } from '../practice';
 import { parkStory } from './d01-park';
 
 // Day 1 - naming what you see: "I see a dog."
@@ -17,6 +18,9 @@ const NOUNS: [string, MotionName, string][] = [
   ['bus', 'drive', 'road'],
   ['tree', 'bob', 'meadow'],
 ];
+
+/** where each thing lives in the park */
+const HOME: Record<string, Home> = { pond: 'pond', sea: 'pond', sky: 'sky', road: 'path' };
 
 const see = (n: string) => S(`I:who@icon/me see:doing@icon/eyes ${an(n)}:small ${n}:thing@${n}`);
 
@@ -42,7 +46,11 @@ export const d01: Day = {
   ],
   scene: parkStory,
   chant: [see('dog'), see('cat'), see('cow'), see('duck')],
-  cards: NOUNS.map(([n, m, bg]) => card(see(n), solo(`sticker/${n}`, bg, m), 'What do you see?', 'things')),
+  cards: NOUNS.map(([n, m, bg]) => ({
+    ...card(see(n), solo(`sticker/${n}`, bg, m), 'What do you see?', 'things'),
+    thing: { name: n, art: `sticker/${n}`, home: HOME[bg] ?? 'grass', motion: m },
+  })),
+  world: PARK,
   tip: 'Play "I spy" all day: on a walk, in the car, at dinner. Point and say the whole sentence: "I see a bus!" Then let him point and say it. Praise every full sentence, even if a word is wrong.',
   sticker: 'sticker/dog',
 };

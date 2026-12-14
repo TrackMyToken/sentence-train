@@ -15,6 +15,7 @@ import { audioKey, normalize } from '../src/engine/hash.ts';
 import type { Voice } from '../src/content/types.ts';
 import { DAYS } from '../src/content/course.ts';
 import { CHEER, L, PRAISE } from '../src/content/lines.ts';
+import { practiceLines } from '../src/content/practice.ts';
 import type { Sentence } from '../src/content/types.ts';
 
 const OUT = 'public/audio';
@@ -62,6 +63,7 @@ function allLines(): [string, Voice][] {
     d.cards.forEach((c) => add(c.ask));
     // the train game says "Find this word: <word>"
     d.cards.forEach((c) => c.s.words.forEach((w) => add(`${L.findWord} ${w.t}`)));
+    if (d.world) practiceLines(d).forEach(([t, v]) => addV(t, v));
     for (const b of d.scene?.beats || []) {
       if (b.do === 'say') addV(b.s ? sentence(b.s) : b.text || '', b.voice);
       if (b.do === 'ask') { addV(b.text, b.voice); add(sentence(b.s)); b.s.words.forEach((w) => add(w.t)); }

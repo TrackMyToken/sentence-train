@@ -44,7 +44,12 @@ export interface Card {
   ask: string;
   /** cards in the same group make good wrong answers for each other */
   group?: string;
+  /** the thing this card is about, for placing it in a story scene */
+  thing?: { name: string; art: string; home: Home; motion?: MotionName };
 }
+
+/** where a thing belongs in a scene */
+export type Home = 'pond' | 'sky' | 'path' | 'grass';
 
 export interface StoryPage {
   scene: Scene;
@@ -76,13 +81,33 @@ export type Beat =
   | { do: 'say'; who: string; voice: Voice; text?: string; s?: Sentence }
   | { do: 'wait'; ms: number }
   /** the story turns to the child: they answer like the character did */
-  | { do: 'ask'; voice: Voice; text: string; s: Sentence; look: string };
+  | { do: 'ask'; voice: Voice; text: string; s: Sentence; look: string; card?: string }
+  /** bring a new actor into the scene / clear everything except the people */
+  | { do: 'add'; actor: Actor; from?: 'left' | 'right' | 'top' | 'pop' }
+  | { do: 'clear'; keep?: string[] }
+  /* ---- practice inside the story ---- */
+  /** someone asks the child to tap a thing in the picture */
+  | { do: 'find'; who: string; voice: Voice; prompt: string; target: string; s: Sentence; card: string }
+  /** the child puts the words in order in a character's speech bubble */
+  | { do: 'build'; who: string; voice: Voice; s: Sentence; card: string }
+  /** a character says something (maybe silly); the child judges it */
+  | { do: 'judge'; who: string; voice: Voice; said: Sentence; truth: Sentence; card: string; judge: string; fix: string; right: string; again: string }
+  /** a character says it, the child repeats, then both together */
+  | { do: 'echo'; who: string; voice: Voice; s: Sentence }
+  /** clap along: everyone bounces */
+  | { do: 'clap'; n: number; gap: number };
 
 export interface SceneStory {
   title: string;
   bg: string;
   actors: Actor[];
   beats: Beat[];
+}
+
+export interface World {
+  bg: string;
+  people: Actor[];
+  spots: Record<Home, { x: number; y: number; size: number; motion?: MotionName }[]>;
 }
 
 export interface Day {
@@ -96,6 +121,8 @@ export interface Day {
   story: StoryPage[];
   /** a situation story; when present it is played instead of the picture story */
   scene?: SceneStory;
+  /** the place the day's practice happens in (bg, where Leo and Mum stand) */
+  world?: World;
   chant: Sentence[];
   cards: Card[];
   /** for grown-ups: what to practise at home */
