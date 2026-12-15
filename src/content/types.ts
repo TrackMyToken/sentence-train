@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach';
 
 export interface Actor {
   id: string;
@@ -112,6 +112,8 @@ export type Beat =
   | { do: 'seek'; kids: { name: string; art: string; who: 'He' | 'She'; s: Sentence; card: string }[]; seek: string; ask: string; again: string }
   /** fill the train: the host calls passengers by a sentence (order), the child taps who it is, they hop into a wagon */
   | { do: 'board'; crowd: { id: string; art: string; s: Sentence; card: string }[]; order: string[]; go: string }
+  /** be the coach: the host says what an animal is doing, the child picks the action and the animal does it; without an answer the child picks any `free` actions */
+  | { do: 'act'; who: string; stand: string; answer?: string; free?: number; actions: { name: string; icon: string; art: string; s: Sentence; card: string }[]; again: string }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
@@ -137,7 +139,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach';
 
 export interface Day {
   id: string;
@@ -162,6 +164,8 @@ export interface Day {
   paint?: { colours: { name: string; art: string }[]; base: (thing: string) => string; say: (thing: string, colour: string) => Sentence };
   /** the face maker: feelings with drawn eyes and mouths, and their sentences */
   faces?: { feeling: string; card: string; s: Sentence }[];
+  /** the coach game: the animals, standing still, and a little picture for each action */
+  coach?: { animals: { name: string; art: string }[]; actions: { name: string; icon: string }[] };
   /** review days: the cards of earlier days, one list per day, for the balloon game */
   review?: Card[][];
   /** for grown-ups: what to practise at home */

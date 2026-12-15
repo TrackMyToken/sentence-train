@@ -44,6 +44,8 @@ export const MUM = {
   heShe: 'Is it he or she?',
   board: 'Listen! Who gets on the train?',
   go: 'All aboard! Choo, choo!',
+  coach: 'Listen! What is it doing?',
+  coachFree: 'Now you are the coach! Pick anything!',
   faceFree: 'Now make a funny face!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
@@ -71,6 +73,7 @@ export const HOOT = {
   face: 'Where are the eyes? Where is the mouth?',
   hide: 'Hide and seek! One, two, three!',
   board: 'Let’s fill the train!',
+  coach: 'Ready, steady, go!',
   sillyFace: 'Ha ha ha! What a silly face!',
 };
 
@@ -341,6 +344,29 @@ export function boardEpisode(day: Day, world: World, rounds = 2): SceneStory {
   return scene(world, 'Fill the train', beats);
 }
 
+/** NEW GAME - be the coach: hear "The dog is jumping.", pick the action, and the dog does it; last, the child is the coach */
+export function coachEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const C = day.coach!;
+  const H = hostOf(world);
+  const animals = shuffle(C.animals);
+  const verbs = shuffle(C.actions.map((a) => a.name));
+  const actionsOf = (animal: string) => C.actions.map((a) => {
+    const c = day.cards.find((x) => x.group === animal && x.thing!.value === a.name)!;
+    return { name: a.name, icon: a.icon, art: c.thing!.art, s: c.s, card: c.id };
+  });
+  const beats: Beat[] = [caption(HOOT.coach), { do: 'say', who: H.id, voice: H.voice, text: MUM.coach }];
+  for (let r = 0; r <= rounds; r++) {
+    const animal = animals[r % animals.length];
+    const all = actionsOf(animal.name);
+    const free = r === rounds;
+    const right = all.find((a) => a.name === verbs[r])!;
+    beats.push({ do: 'clear' }, { do: 'add', actor: { id: animal.name, art: animal.art, x: 50, y: 98, size: 24, z: 3 }, from: 'pop' });
+    if (free) beats.push({ do: 'say', who: H.id, voice: H.voice, text: MUM.coachFree });
+    beats.push({ do: 'act', who: animal.name, stand: animal.art, answer: free ? undefined : right.name, free: free ? 3 : undefined, actions: free ? all : shuffle([right, ...shuffle(all.filter((a) => a !== right)).slice(0, 2)]), again: MUM.oops });
+  }
+  return scene(world, 'Be the coach', beats);
+}
+
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
@@ -368,6 +394,10 @@ export function practiceLines(day: Day): [string, Voice][] {
       out.push([sentence(c.s), H], [c.thing!.find!, H]);
       for (const x of day.paint.colours) out.push([sentence(day.paint.say(c.thing!.name, x.name)), K]);
     }
+  }
+  if (day.coach) {
+    [MUM.coach, MUM.coachFree, MUM.oops].forEach((t) => out.push([t, H]));
+    for (const c of placed(day.cards)) out.push([sentence(c.s), H]);
   }
   if (day.sort) out.push([day.sort.prompt, H]);
   for (const c of placed(day.cards)) {

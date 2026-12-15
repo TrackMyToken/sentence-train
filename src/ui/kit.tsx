@@ -26,6 +26,14 @@ export function Pic({ k, className, style }: { k: string; className?: string; st
   if (bad || (PLACEHOLDER[k] && !personal[k])) {
     return <span className={`pic ph ${className || ''}`} style={style}>{PLACEHOLDER[k] || '❔'}</span>;
   }
+  // action pictures ("act/dog-run") are two frames that take turns, so the animal really moves
+  if (k.startsWith('act/')) {
+    return (
+      <span className={`pic moving ${k.endsWith('sleep') ? 'slow' : ''} ${className || ''}`} style={style}>
+        {[1, 2].map((n) => <img key={n} src={artUrl(`${k}${n}`)} alt="" draggable={false} onError={() => setBad(true)} />)}
+      </span>
+    );
+  }
   return <img className={`pic ${className || ''}`} style={style} src={artUrl(k)} alt="" draggable={false} onError={() => setBad(true)} />;
 }
 

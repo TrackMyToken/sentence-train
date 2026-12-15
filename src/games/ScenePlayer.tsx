@@ -33,6 +33,7 @@ type Panel =
   | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
   | { k: 'pop'; b: Extract<Beat, { do: 'pop' }> }
   | { k: 'paint'; b: Extract<Beat, { do: 'paint' }> }
+  | { k: 'act'; b: Extract<Beat, { do: 'act' }>; misses: number; left: number }
   | { k: 'face'; b: Extract<Beat, { do: 'face' }>; n: number }
   | { k: 'hide'; b: Extract<Beat, { do: 'seek' }>; found: number[]; cur: number }
   | { k: 'board'; b: Extract<Beat, { do: 'board' }>; on: string[]; target?: string; misses: number; leaving: boolean }
@@ -67,6 +68,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
   const faceRef = useRef<(part: 'eyes' | 'mouth', feeling: string) => void>(() => {});
   const hideRef = useRef<(what: number | 'He' | 'She') => void>(() => {});
   const boardRef = useRef<(id: string) => void>(() => {});
+  const actRef = useRef<(action: string) => void>(() => {});
   const paintRef = useRef<(colour: string) => void>(() => {});
   const tapRef = useRef<(id: string) => void>(() => {});
   const ref = useRef(actors);
@@ -482,6 +484,49 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
 
+          case 'act': {
+            const right = b.actions.find((a) => a.name === b.answer);
+            let misses = 0;
+            let left = b.free ?? 1;
+            let busy = false;
+            const draw = () => setPanel({ k: 'act', b, misses, left });
+            const tell = async () => { if (!right) return; await speak(H.id, H.voice, { s: right.s }); if (live && !busy) setBubble(null); };
+            actRef.current = async (name) => {
+              if (busy) return;
+              busy = true;
+              const a = b.actions.find((x) => x.name === name)!;
+              const ok = !right || a === right;
+              // whatever is picked, the animal does it, and Leo says what it is doing
+              sfx.whoosh();
+              patch(b.who, { art: a.art, cheer: Date.now() });
+              if (ok) sfx.yay(); else { misses++; sfx.oops(); }
+              draw();
+              if (right && ok) await say(pick(PRAISE));
+              patch(K.id, { art: ok ? K.jump : K.point });
+              await speak(K.id, K.voice, { s: a.s });
+              if (!live) return;
+              await wait(ok ? 900 : 300);
+              patch(K.id, { art: K.stand });
+              if (ok && --left <= 0) { resolver.current(); return; }
+              if (!ok) { await speak(H.id, H.voice, { text: b.again }); if (!live) return; patch(b.who, { art: b.stand }); }
+              setBubble(null);
+              draw();
+              busy = false;
+              await tell();
+            };
+            patch(H.id, { art: H.talk });
+            draw();
+            tell();
+            await until();
+            if (!live) return;
+            setPanel(null);
+            patch(H.id, { art: H.stand });
+            setBubble(null);
+            if (right) recordAnswer(right.card, !misses);
+            if (right && misses) onMiss?.(right.card);
+            break;
+          }
+
           case 'paint': {
             const right = b.colours.find((c) => c.name === b.answer);
             let missed = false;
@@ -680,6 +725,24 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           {panel.target && !panel.leaving && (() => {
             const s = panel.b.crowd.find((c) => c.id === panel.target)!.s;
             return <><Words s={s} lit={-1} size="s" nopic /><div className="actions"><Big kind="soft" onClick={() => say(sentenceText(s), { voice: H.voice })}>🔊 Hear it</Big></div></>;
+          })()}
+        </div>
+      ) : panel?.k === 'act' ? (
+        <div className="ask">
+          <div className="askq">{panel.b.answer ? '👂 Listen! Pick the action!' : `📣 You are the coach! ${'⭐'.repeat(Math.max(0, panel.left))}`}</div>
+          <div className={`acts n${panel.b.actions.length}`}>
+            {panel.b.actions.map((a) => {
+              const hint = a.name === panel.b.answer && panel.misses > 1;
+              return (
+                <motion.button key={a.name} className="actb" aria-label={a.name} whileTap={{ scale: 0.88 }}
+                  animate={hint ? { rotate: [-5, 5], scale: 1.08 } : { rotate: 0, scale: 1 }} transition={hint ? { duration: 0.35, repeat: Infinity, repeatType: 'mirror' } : { duration: 0.15 }}
+                  onClick={() => actRef.current(a.name)}><Pic k={a.icon} /></motion.button>
+              );
+            })}
+          </div>
+          {(() => {
+            const r = panel.b.actions.find((a) => a.name === panel.b.answer);
+            return r && <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(r.s), { voice: H.voice })}>🔊 Hear it</Big></div>;
           })()}
         </div>
       ) : panel?.k === 'paint' ? (

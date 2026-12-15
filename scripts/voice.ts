@@ -55,6 +55,8 @@ const SHAPE: Record<Voice, string> = {
   nana: 'aresample=44100,asetrate=44100*0.9,aresample=44100,atempo=0.98,',
   // Bruno the bear: big and deep
   bear: 'aresample=44100,asetrate=44100*0.73,aresample=44100,atempo=1.24,',
+  // Coach Kiki: bouncy and quick
+  coach: 'aresample=44100,asetrate=44100*1.14,aresample=44100,atempo=0.98,',
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };

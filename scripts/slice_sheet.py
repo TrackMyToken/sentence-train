@@ -2,6 +2,9 @@
 
 usage: python3 scripts/slice_sheet.py raw/sheet.png COLS ROWS name1,name2,... [out_dir]
 
+Moving pictures: add --pairs when the cells come in pairs of animation frames (dog-run1,dog-run2,...).
+Both frames keep the same scale and their height in the cell, so the animal does not jump in size.
+
 When a drawing pokes over its cell's edge, add --overlap 0.1 to cut 10% wider cells.
 
 For each cell: remove the white background by flood-filling from the cell border
@@ -95,6 +98,10 @@ def main():
         i = sys.argv.index("--overlap")
         over = float(sys.argv[i + 1])
         del sys.argv[i:i + 2]
+    pairs = "--pairs" in sys.argv
+    if pairs:
+        sys.argv.remove("--pairs")
+    cuts = []
     src, cols, rows, names = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4].split(",")
     out = Path(sys.argv[5] if len(sys.argv) > 5 else "public/art/sticker")
     out.mkdir(parents=True, exist_ok=True)
@@ -111,6 +118,9 @@ def main():
         if not box:
             print("empty cell", name)
             continue
+        if pairs:
+            cuts.append((name, cut.crop(box), box[3]))
+            continue
         cut = cut.crop(box)
         side = max(cut.size)
         pad = int(side * 0.06)
@@ -119,6 +129,16 @@ def main():
         canvas = canvas.resize((SIZE, SIZE), Image.LANCZOS)
         canvas.save(out / f"{name}.webp", "WEBP", quality=86, method=6)
         print("saved", out / f"{name}.webp", (out / f"{name}.webp").stat().st_size, "bytes")
+
+    for (n1, a, ya), (n2, b, yb) in zip(cuts[::2], cuts[1::2]):
+        floor, top = max(ya, yb), min(ya - a.height, yb - b.height)
+        side = max(a.width, b.width, floor - top)
+        pad = int(side * 0.04)
+        for name, cut, y in ((n1, a, ya), (n2, b, yb)):
+            canvas = Image.new("RGBA", (side + 2 * pad, side + 2 * pad), (0, 0, 0, 0))
+            canvas.paste(cut, ((canvas.width - cut.width) // 2, canvas.height - pad - cut.height - (floor - y)))
+            canvas.resize((SIZE, SIZE), Image.LANCZOS).save(out / f"{name}.webp", "WEBP", quality=86, method=6)
+        print("saved pair", n1, n2)
 
 
 if __name__ == "__main__":
