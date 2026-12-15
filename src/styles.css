@@ -253,3 +253,11 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .bush { position: absolute; left: -4%; bottom: -2%; width: 108%; padding: 0; touch-action: manipulation; transform-origin: 50% 100%; }
 .tfb.he { background: #2f7fe0; }
 .tfb.she { background: #e0489a; }
+
+/* ---------- fill the train ---------- */
+.train8 { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.loco { position: absolute; left: -1%; bottom: 34%; width: 25%; }
+.wagon { position: absolute; bottom: 34%; width: 19.5%; }
+.wagon .wfront { position: relative; z-index: 2; width: 100%; }
+.rider { position: absolute; left: 4%; bottom: 36%; width: 92%; z-index: 1; }
+.waiting { position: absolute; bottom: 3%; width: 15%; margin-left: -7.5%; padding: 0; z-index: 6; touch-action: manipulation; }

@@ -42,6 +42,8 @@ export const MUM = {
   face: 'Listen, then make my face!',
   seek: 'Who is hiding? Tap a bush!',
   heShe: 'Is it he or she?',
+  board: 'Listen! Who gets on the train?',
+  go: 'All aboard! Choo, choo!',
   faceFree: 'Now make a funny face!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
@@ -68,6 +70,7 @@ export const HOOT = {
   paint: 'Splash! Let’s paint!',
   face: 'Where are the eyes? Where is the mouth?',
   hide: 'Hide and seek! One, two, three!',
+  board: 'Let’s fill the train!',
   sillyFace: 'Ha ha ha! What a silly face!',
 };
 
@@ -325,6 +328,19 @@ export function hideEpisode(day: Day, world: World, rounds = 2): SceneStory {
   return scene(world, 'Hide and seek', beats);
 }
 
+/** NEW GAME - fill the train: passengers from all earlier days wait; a sentence calls each one aboard */
+export function boardEpisode(day: Day, world: World, rounds = 2): SceneStory {
+  const H = hostOf(world);
+  const lists = (day.review ?? [day.cards]).map((l) => shuffle(placed(l)));
+  const beats: Beat[] = [caption(HOOT.board), { do: 'say', who: H.id, voice: H.voice, text: MUM.board }];
+  for (let r = 0; r < rounds; r++) {
+    // one passenger from every day, never two that could share a sentence
+    const crowd = shuffle(lists.map((l) => l.pop()!)).map((c) => ({ id: c.thing!.name, art: c.thing!.art, s: c.s, card: c.id }));
+    beats.push({ do: 'clear' }, { do: 'board', crowd, order: shuffle(crowd.map((c) => c.id)).slice(0, 4), go: MUM.go });
+  }
+  return scene(world, 'Fill the train', beats);
+}
+
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
@@ -336,6 +352,10 @@ export function practiceLines(day: Day): [string, Voice][] {
   if (day.flow?.includes('pop')) {
     out.push([MUM.pop, H]);
     for (const c of placed((day.review ?? [day.cards]).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);
+  }
+  if (day.flow?.includes('board')) {
+    out.push([MUM.board, H], [MUM.go, H]);
+    for (const c of placed((day.review ?? []).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);
   }
   if (day.flow?.includes('hide')) out.push([MUM.seek, H], [MUM.heShe, H], ['He!', 'hoot'], ['She!', 'hoot']);
   if (day.faces) {

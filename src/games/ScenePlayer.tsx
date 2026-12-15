@@ -35,6 +35,7 @@ type Panel =
   | { k: 'paint'; b: Extract<Beat, { do: 'paint' }> }
   | { k: 'face'; b: Extract<Beat, { do: 'face' }>; n: number }
   | { k: 'hide'; b: Extract<Beat, { do: 'seek' }>; found: number[]; cur: number }
+  | { k: 'board'; b: Extract<Beat, { do: 'board' }>; on: string[]; target?: string; misses: number; leaving: boolean }
   | { k: 'ask'; b: Extract<Beat, { do: 'ask' }> };
 
 const sentenceText = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
@@ -65,6 +66,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
   const [face, setFace] = useState<{ eyes?: string; mouth?: string; done?: boolean }>({});
   const faceRef = useRef<(part: 'eyes' | 'mouth', feeling: string) => void>(() => {});
   const hideRef = useRef<(what: number | 'He' | 'She') => void>(() => {});
+  const boardRef = useRef<(id: string) => void>(() => {});
   const paintRef = useRef<(colour: string) => void>(() => {});
   const tapRef = useRef<(id: string) => void>(() => {});
   const ref = useRef(actors);
@@ -421,6 +423,65 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
 
+          case 'board': {
+            const on: string[] = [];
+            sfx.whoosh();
+            setPanel({ k: 'board', b, on: [], misses: 0, leaving: false });
+            await wait(1300);
+            for (const id of b.order) {
+              if (!live) return;
+              const p = b.crowd.find((c) => c.id === id)!;
+              let misses = 0;
+              let busy = false;
+              const draw = () => setPanel({ k: 'board', b, on: [...on], target: id, misses, leaving: false });
+              // (the bubble goes away afterwards, so it never covers the train)
+              const call = async () => { await speak(H.id, H.voice, { s: p.s }); if (live && !busy) setBubble(null); };
+              boardRef.current = async (tapped) => {
+                if (busy || on.includes(tapped)) return;
+                busy = true;
+                if (tapped !== id) {
+                  misses++;
+                  sfx.oops();
+                  draw();
+                  await say(tapped);
+                  busy = false;
+                  await call();
+                  return;
+                }
+                boardRef.current = () => {};
+                sfx.yay();
+                setBubble(null);
+                on.push(id);
+                draw();
+                await say(pick(PRAISE));
+                patch(K.id, { art: K.point });
+                await speak(K.id, K.voice, { s: p.s });
+                patch(K.id, { art: K.stand });
+                setBubble(null);
+                resolver.current();
+              };
+              patch(H.id, { art: H.talk });
+              draw();
+              call();
+              await until();
+              if (!live) return;
+              patch(H.id, { art: H.stand });
+              recordAnswer(p.card, !misses);
+              if (misses) onMiss?.(p.card);
+              await wait(250);
+            }
+            await speak(H.id, H.voice, { text: b.go });
+            if (!live) return;
+            setBubble(null);
+            patch(K.id, { art: K.jump });
+            sfx.whoosh();
+            setPanel({ k: 'board', b, on: [...on], misses: 0, leaving: true });
+            await wait(2600);
+            patch(K.id, { art: K.stand });
+            setPanel(null);
+            break;
+          }
+
           case 'paint': {
             const right = b.colours.find((c) => c.name === b.answer);
             let missed = false;
@@ -551,6 +612,29 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             </div>
           );
         })}
+        {panel?.k === 'board' && (
+          <>
+            <motion.div key={panel.b.order.join()} className="train8" initial={{ x: '110%' }} animate={{ x: panel.leaving ? '-115%' : '0%' }} transition={panel.leaving ? { duration: 2.4, ease: 'easeIn' } : { duration: 1.2, ease: 'easeOut' }}>
+              <motion.div className="loco" animate={{ y: ['0%', '-3%'] }} transition={{ duration: 0.3, repeat: Infinity, repeatType: 'mirror' }}><Pic k="train/engine" /></motion.div>
+              {['blue', 'yellow', 'green', 'orange'].map((c, i) => {
+                const rider = panel.b.crowd.find((x) => x.id === panel.on[i]);
+                return (
+                  <div key={c} className="wagon" style={{ left: `${24 + i * 19}%` }}>
+                    {rider && <motion.div className="rider" initial={{ y: '160%', scale: 1.3 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 130, damping: 11 }}><Pic k={rider.art} /></motion.div>}
+                    <Pic k={`train/wagon-${c}`} className="wfront" />
+                  </div>
+                );
+              })}
+            </motion.div>
+            {panel.b.crowd.map((c, i) => !panel.on.includes(c.id) && (
+              <motion.button key={c.id} className="waiting" aria-label={c.id} style={{ left: `${27 + i * 12}%` }}
+                animate={panel.misses > 1 && c.id === panel.target ? { y: ['0%', '-18%'], scale: 1.12 } : { y: ['0%', '-4%'], scale: 1 }}
+                transition={{ duration: panel.misses > 1 && c.id === panel.target ? 0.35 : 0.8 + i * 0.07, repeat: Infinity, repeatType: 'mirror' }} onClick={() => boardRef.current(c.id)}>
+                <Pic k={c.art} />
+              </motion.button>
+            ))}
+          </>
+        )}
         {panel?.k === 'pop' && <Balloons key={panel.b.card + panel.b.target} b={panel.b} host={H.voice} onDone={(missed) => resolver.current(missed)} />}
         {panel?.k === 'snap' && <div className="viewfinder"><i /><i /><i /><i /></div>}
         {flash > 0 && Date.now() - flash < 400 && <motion.div key={flash} className="flash" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.4 }} />}
@@ -590,6 +674,14 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             </div>
           </div>
         )
+      ) : panel?.k === 'board' ? (
+        <div className="ask">
+          <div className="askq">{panel.target && !panel.leaving ? '🚂 Who gets on?' : '🚂 Choo, choo!'}</div>
+          {panel.target && !panel.leaving && (() => {
+            const s = panel.b.crowd.find((c) => c.id === panel.target)!.s;
+            return <><Words s={s} lit={-1} size="s" nopic /><div className="actions"><Big kind="soft" onClick={() => say(sentenceText(s), { voice: H.voice })}>🔊 Hear it</Big></div></>;
+          })()}
+        </div>
       ) : panel?.k === 'paint' ? (
         <PaintPanel key={panel.b.card} b={panel.b} host={H.voice} onPick={(c) => paintRef.current(c)} />
       ) : panel?.k === 'pop' ? (

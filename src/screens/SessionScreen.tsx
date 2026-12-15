@@ -5,7 +5,7 @@ import { getProgress, markPlayedToday, update, useProgress } from '../engine/sto
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
-import { buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, hideEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
+import { boardEpisode, buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, hideEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
@@ -32,7 +32,8 @@ function plan(day: Day): Step[] {
   const cards = draw(day.cards);
   const steps: Step[] = [{ k: 'intro' }];
   // recap: earlier days' sentences he missed most, then random ones
-  const earlier = DAYS.filter((d) => d.n < day.n).flatMap((d) => d.cards);
+  // (review days repeat earlier cards: keep each once)
+  const earlier = [...new Map(DAYS.filter((d) => d.n < day.n).flatMap((d) => d.cards).map((c) => [c.id, c])).values()];
   if (earlier.length) {
     const seen = getProgress().seen;
     const ranked = shuffle(earlier).sort((a, b) => (seen[b.id]?.miss || 0) - (seen[a.id]?.miss || 0));
@@ -56,6 +57,7 @@ function plan(day: Day): Step[] {
       paint: () => sc(paintEpisode(day, w), 'paint', 'Paint it!'),
       face: () => sc(faceEpisode(day, w), 'face', 'Make a face!'),
       hide: () => sc(hideEpisode(day, w), 'hide', 'Hide and seek!'),
+      board: () => sc(boardEpisode(day, w), 'board', 'Fill the train!'),
       pop: () => sc(popEpisode(day, w), 'pop', 'Pop the balloon!'),
     };
     const flow: Episode[] = day.flow ?? ['echo', 'chant', 'find', 'build', 'judge', 'talk'];

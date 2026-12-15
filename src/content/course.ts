@@ -5,6 +5,7 @@ import { d04 } from './days/d04';
 import { d05 } from './days/d05';
 import { d06 } from './days/d06';
 import { d07 } from './days/d07';
+import { d08 } from './days/d08';
 import type { Day, Unit } from './types';
 
 export const UNITS: Unit[] = [
@@ -17,7 +18,7 @@ export const UNITS: Unit[] = [
 ];
 
 /** days that are built; the map shows the rest of the course as "coming soon" */
-export const DAYS: Day[] = [d01, d02, d03, d04, d05, d06, d07];
+export const DAYS: Day[] = [d01, d02, d03, d04, d05, d06, d07, d08];
 
 /** planned course, so the map can show the whole path */
 export const PLAN: { unit: number; title: string }[] = [

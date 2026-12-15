@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear';
 
 export interface Actor {
   id: string;
@@ -110,6 +110,8 @@ export type Beat =
   | { do: 'face'; answer?: string; options: { eyes: string[]; mouths: string[] }; faces: { feeling: string; s: Sentence }[]; card?: string; again: string; silly: string }
   /** hide and seek: children hide behind bushes; tap a bush, then say if it is a he or a she */
   | { do: 'seek'; kids: { name: string; art: string; who: 'He' | 'She'; s: Sentence; card: string }[]; seek: string; ask: string; again: string }
+  /** fill the train: the host calls passengers by a sentence (order), the child taps who it is, they hop into a wagon */
+  | { do: 'board'; crowd: { id: string; art: string; s: Sentence; card: string }[]; order: string[]; go: string }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
@@ -135,7 +137,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board';
 
 export interface Day {
   id: string;
