@@ -66,7 +66,7 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .stage.scene { aspect-ratio: 16 / 10; background: #cfefff; }
 .actor { position: absolute; transform: translateX(-50%); }
 .actor .pic { width: 100%; }
-.banchor { position: absolute; transform: translateX(-50%); z-index: 10; width: max-content; max-width: 66%; }
+.banchor { pointer-events: none; position: absolute; transform: translateX(-50%); z-index: 10; width: max-content; max-width: 66%; }
 .sbubble { position: relative; background: #fff; border-radius: 16px; padding: 6px 10px; font-weight: 800; font-size: 4.6cqw; line-height: 1.15; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); text-align: center; transform-origin: 50% 100%; pointer-events: none; }
 .sbubble .tail { position: absolute; bottom: -9px; width: 0; height: 0; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; margin-left: -9px; }
 .sbubble.narr { background: #fff8d6; display: flex; align-items: center; gap: 6px; font-size: 4.2cqw; }
@@ -245,3 +245,11 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
 .part { background: #ffe1c4; border-radius: 20px; padding: 12px 8px; min-height: 84px; display: grid; place-items: center; box-shadow: 0 5px 0 rgba(0, 0, 0, .15); touch-action: manipulation; }
 .part .mouth { width: 92%; }
+
+/* ---------- hide and seek ---------- */
+.hiding { position: absolute; bottom: 2%; width: 21%; margin-left: -10.5%; aspect-ratio: 1; z-index: 3; }
+.hiding.now { z-index: 6; }
+.hkid { position: absolute; left: 0; bottom: 0; width: 100%; min-height: 10px; }
+.bush { position: absolute; left: -4%; bottom: -2%; width: 108%; padding: 0; touch-action: manipulation; transform-origin: 50% 100%; }
+.tfb.he { background: #2f7fe0; }
+.tfb.she { background: #e0489a; }

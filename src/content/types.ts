@@ -45,7 +45,7 @@ export interface Card {
   /** cards in the same group make good wrong answers for each other */
   group?: string;
   /** the thing this card is about, for placing it in a story scene */
-  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number; /** the question in the find game, when it is not "find the <name>" */ find?: string; /** what the host says when Leo was silly about it */ fix?: string };
+  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number; /** the question in the find game, when it is not "find the <name>" */ find?: string; /** what the host says when Leo was silly about it */ fix?: string; /** he / she days: cards with the same pair differ only in the pronoun */ pair?: string; pronoun?: 'He' | 'She' };
 }
 
 /** where a thing belongs in a scene */
@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana';
 
 export interface Actor {
   id: string;
@@ -108,6 +108,8 @@ export type Beat =
   | { do: 'paint'; who: string; base: string; prompt?: string; answer?: string; colours: { name: string; art: string; done: string; s: Sentence }[]; card: string; again: string }
   /** a blank face: the child adds eyes, then a mouth; with an answer they must match the sentence, without one any face goes */
   | { do: 'face'; answer?: string; options: { eyes: string[]; mouths: string[] }; faces: { feeling: string; s: Sentence }[]; card?: string; again: string; silly: string }
+  /** hide and seek: children hide behind bushes; tap a bush, then say if it is a he or a she */
+  | { do: 'seek'; kids: { name: string; art: string; who: 'He' | 'She'; s: Sentence; card: string }[]; seek: string; ask: string; again: string }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
@@ -133,7 +135,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide';
 
 export interface Day {
   id: string;

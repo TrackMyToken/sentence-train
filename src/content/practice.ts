@@ -40,6 +40,8 @@ export const MUM = {
   paintFree: 'Now you choose! Paint it any colour!',
   oops: 'Oops! Listen again!',
   face: 'Listen, then make my face!',
+  seek: 'Who is hiding? Tap a bush!',
+  heShe: 'Is it he or she?',
   faceFree: 'Now make a funny face!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
@@ -65,6 +67,7 @@ export const HOOT = {
   pop: 'Balloons! Pop, pop, pop!',
   paint: 'Splash! Let’s paint!',
   face: 'Where are the eyes? Where is the mouth?',
+  hide: 'Hide and seek! One, two, three!',
   sillyFace: 'Ha ha ha! What a silly face!',
 };
 
@@ -112,7 +115,14 @@ export function findEpisode(day: Day, world: World, rounds = 3): SceneStory {
     let three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
     // "find something red": only one of the three may be red
     if (three[0].thing!.find) { const a = three[0]; const seen = new Set<string | undefined>(); three = [a, ...shuffle(pool)].filter((c) => !seen.has(c.thing!.value) && seen.add(c.thing!.value)).slice(0, 3); }
-    const target = three[rnd(3)];
+    let target = three[rnd(3)];
+    // he / she: the same feeling on a boy and on a girl, so only the pronoun tells them apart
+    if (three[0].thing!.pair) {
+      const a = pool[r];
+      const b = pool.find((c) => c.thing!.pair === a.thing!.pair && c !== a)!;
+      three = shuffle([a, b, shuffle(pool.filter((c) => c.thing!.pair !== a.thing!.pair))[0]]);
+      target = a;
+    }
     beats.push({ do: 'clear' }, ...addAll(place(world, three)), { do: 'wait', ms: 300 });
     beats.push({ do: 'find', who: hostOf(world).id, voice: hostOf(world).voice, prompt: target.thing!.find ?? MUM.find(target.thing!.name), target: target.thing!.name, s: target.s, card: target.id });
   }
@@ -138,7 +148,8 @@ export function judgeEpisode(day: Day, world: World, rounds = 3): SceneStory {
     // at least one true and one silly in every set of three
     const silly = i === 0 ? true : i === 1 ? false : Math.random() < 0.5;
     // many animals share "It is big.", so the silly one must be a different sentence
-    const other = shuffle(all.filter((x) => x.s.id !== c.s.id && x.group === c.group))[0];
+    const twin = c.thing!.pair && i === 0 ? all.find((x) => x !== c && x.thing!.pair === c.thing!.pair) : undefined;
+    const other = twin ?? shuffle(all.filter((x) => x.s.id !== c.s.id && x.group === c.group))[0];
     // colours: "The ball is blue." for a red ball; otherwise another card's sentence
     const said: Sentence = !silly ? c.s : day.paint ? day.paint.say(c.thing!.name, other.thing!.value === c.thing!.value ? day.paint.colours.find((x) => x.name !== c.thing!.value)!.name : other.thing!.value!) : other.s;
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 300 });
@@ -300,6 +311,20 @@ export function faceEpisode(day: Day, world: World, rounds = 3): SceneStory {
   return scene(world, 'Make a face', beats);
 }
 
+/** NEW GAME - hide and seek: tap a bush, a child pops up; is it he or she? */
+export function hideEpisode(day: Day, world: World, rounds = 2): SceneStory {
+  const all = shuffle(placed(day.cards));
+  const by = { He: all.filter((c) => c.thing!.pronoun === 'He'), She: all.filter((c) => c.thing!.pronoun === 'She') };
+  const beats: Beat[] = [caption(HOOT.hide)];
+  for (let r = 0; r < rounds; r++) {
+    // two of one, one of the other; the next round the other way round
+    const two = r % 2 ? by.He : by.She, one = r % 2 ? by.She : by.He;
+    const kids = shuffle([two.pop()!, two.pop()!, one.pop()!]).map((c) => ({ name: c.thing!.name, art: c.thing!.art, who: c.thing!.pronoun!, s: c.s, card: c.id }));
+    beats.push({ do: 'clear' }, { do: 'seek', kids, seek: MUM.seek, ask: MUM.heShe, again: MUM.again });
+  }
+  return scene(world, 'Hide and seek', beats);
+}
+
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
@@ -312,6 +337,7 @@ export function practiceLines(day: Day): [string, Voice][] {
     out.push([MUM.pop, H]);
     for (const c of placed((day.review ?? [day.cards]).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);
   }
+  if (day.flow?.includes('hide')) out.push([MUM.seek, H], [MUM.heShe, H], ['He!', 'hoot'], ['She!', 'hoot']);
   if (day.faces) {
     [MUM.face, MUM.faceFree, MUM.oops].forEach((t) => out.push([t, H]));
     for (const f of day.faces) out.push([sentence(f.s), H], [sentence(f.s), K]);
@@ -326,7 +352,7 @@ export function practiceLines(day: Day): [string, Voice][] {
   if (day.sort) out.push([day.sort.prompt, H]);
   for (const c of placed(day.cards)) {
     const n = c.thing!.name;
-    out.push([MUM.find(n), H], [fixLine(c), H], [c.ask, H], [MUM.catch(n), H], [MUM.snap(n), H], [sentence(c.s), K], [n, 'hoot']);
+    out.push([c.thing!.find ?? MUM.find(n), H], [fixLine(c), H], [c.ask, H], [MUM.catch(n), H], [MUM.snap(n), H], [sentence(c.s), K], [n, 'hoot']);
   }
   return out;
 }
