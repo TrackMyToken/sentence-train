@@ -101,13 +101,15 @@ function place(world: World, cards: Card[]): Actor[] {
     const home = order.find((h) => free[h].length)!;
     const spot = free[home].splice(rnd(free[home].length), 1)[0];
     // side by side, big ones shrink a little and stand behind, so none hides another
-    const size = Math.min(t.size ?? spot.size, cards.length > 1 ? 24 : 99);
-    return { id: t.name, art: t.art, x: size > 24 ? 50 : spot.x, y: spot.y, size, motion: spot.motion ?? t.motion, z: size > 18 && cards.length > 1 ? 2 : 3 };
+    // groups and thought bubbles have small parts: alone they may be bigger
+    const lone = cards.length === 1 && /^(trio|likes|like|yuck|can|cant):/.test(t.art) ? 27 : undefined;
+    const size = Math.min(lone ?? t.size ?? spot.size, cards.length > 1 ? 24 : 99);
+    return { id: t.name, art: t.art, x: size > 24 ? 50 : spot.x, y: lone ? 98 : spot.y, size, motion: spot.motion ?? t.motion, z: size > 18 && cards.length > 1 ? 2 : 3 };
   });
 }
 
 const fresh = (world: World): Actor[] => world.people.map((p) => ({ ...p }));
-const scene = (world: World, title: string, beats: Beat[]): SceneStory => ({ title, bg: world.bg, cast: world.cast, actors: fresh(world), beats });
+export const scene = (world: World, title: string, beats: Beat[]): SceneStory => ({ title, bg: world.bg, cast: world.cast, actors: fresh(world), beats });
 const hostOf = (w: World) => w.cast.host;
 const kidOf = (w: World) => w.cast.kid;
 const caption = (text: string): Beat => ({ do: 'say', who: 'hoot', voice: 'hoot', text });
@@ -402,7 +404,11 @@ export function practiceLines(day: Day): [string, Voice][] {
   if (day.sort) out.push([day.sort.prompt, H]);
   for (const c of placed(day.cards)) {
     const n = c.thing!.name;
-    out.push([c.thing!.find ?? MUM.find(n), H], [fixLine(c), H], [c.ask, H], [MUM.catch(n), H], [MUM.snap(n), H], [sentence(c.s), K], [n, 'hoot']);
+    const f = day.flow;
+    if (!f || f.includes('find')) out.push([c.thing!.find ?? MUM.find(n), H]);
+    if (f?.includes('catch')) out.push([MUM.catch(n), H]);
+    if (f?.includes('snap')) out.push([MUM.snap(n), H]);
+    out.push([fixLine(c), H], [c.ask, H], [sentence(c.s), K], [n, 'hoot']);
   }
   return out;
 }

@@ -16,6 +16,7 @@ import type { Voice } from '../src/content/types.ts';
 import { DAYS } from '../src/content/course.ts';
 import { CHEER, L, PRAISE } from '../src/content/lines.ts';
 import { practiceLines } from '../src/content/practice.ts';
+import { gameLines } from '../src/content/games.ts';
 import type { Sentence } from '../src/content/types.ts';
 
 const OUT = 'public/audio';
@@ -37,6 +38,8 @@ function pickVoice(): string {
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /* each voice = the same Mac voice shaped differently (pitch, speed) */
+/** pitch, and how fast it is spoken compared with Hoot */
+const shape = (pitch: number, speed = 1) => `aresample=44100,asetrate=44100*${pitch},aresample=44100,atempo=${(speed / pitch).toFixed(3)},`;
 const SHAPE: Record<Voice, string> = {
   hoot: '',
   // a young child: higher pitch, a touch quicker
@@ -57,6 +60,12 @@ const SHAPE: Record<Voice, string> = {
   bear: 'aresample=44100,asetrate=44100*0.73,aresample=44100,atempo=1.24,',
   // Coach Kiki: bouncy and quick
   coach: 'aresample=44100,asetrate=44100*1.14,aresample=44100,atempo=0.98,',
+  parrot: shape(1.36, 1.08), // Polly the DJ
+  pig: shape(0.9, 1.02), // Chef Pippo
+  croc: shape(0.76, 0.94), // Captain Coco
+  bunny: shape(1.23, 1.0), // Lolly
+  goat: shape(0.83, 0.95), // Farmer Gus
+  hero: shape(1.06, 1.1), // Captain Zoom
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };
@@ -79,7 +88,7 @@ function allLines(): [string, Voice][] {
     d.cards.forEach((c) => add(c.ask));
     // the train game says "Find this word: <word>"
     d.cards.forEach((c) => c.s.words.forEach((w) => add(`${L.findWord} ${w.t}`)));
-    if (d.world) practiceLines(d).forEach(([t, v]) => addV(t, v));
+    if (d.world) [...practiceLines(d), ...gameLines(d)].forEach(([t, v]) => addV(t, v));
     for (const b of d.scene?.beats || []) {
       if (b.do === 'say') addV(b.s ? sentence(b.s) : b.text || '', b.voice);
       if (b.do === 'ask') { addV(b.text, b.voice); add(sentence(b.s)); b.s.words.forEach((w) => add(w.t)); }

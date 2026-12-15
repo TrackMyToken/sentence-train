@@ -278,3 +278,51 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .actb { background: rgba(255, 255, 255, .92); border-radius: 20px; padding: 6px 10px; box-shadow: 0 5px 0 rgba(0, 0, 0, .15); touch-action: manipulation; }
 .actb .pic { width: 100%; max-width: 92px; margin: 0 auto; }
 .acts.n6 .actb { padding: 4px 16px; }
+
+/* ---------- pictures made of other pictures ---------- */
+.pic.made { position: relative; display: block; aspect-ratio: 1; }
+.made > span { position: absolute; display: block; }
+.made > span .pic { width: 100%; height: auto; }
+.made > b { position: absolute; right: 0; top: 0; width: 38%; aspect-ratio: 1; display: grid; place-items: center; container-type: inline-size; }
+.made > b::first-line { font-size: 80cqw; line-height: 1; }
+.made.like > .m0, .made.yuck > .m0, .made.can > .m0, .made.cant > .m0 { left: 0; bottom: 0; width: 88%; }
+.made.trio > .m0 { left: 0; bottom: 0; width: 56%; z-index: 2; }
+.made.trio > .m1 { right: 0; bottom: 0; width: 56%; z-index: 2; }
+.made.trio > .m2 { left: 22%; bottom: 36%; width: 56%; z-index: 1; }
+.made.likes > .m0 { left: -4%; bottom: 0; width: 76%; }
+.made.likes > .m1 { right: 0; top: 0; width: 46%; background: #fff; border-radius: 50%; padding: 4%; box-shadow: 0 0 0 2px #ff7fa8; }
+.word .wpic .pic.made { width: 44px; height: 44px; background: none; }
+.word .wpic .made .pic, .word .wpic .made .pic.moving { width: 100%; height: auto; background: none; padding: 0; }
+.word.s .wpic .pic.made { width: 34px; height: 34px; }
+
+/* ---------- one-of-a-kind games ---------- */
+.stage button { touch-action: manipulation; }
+.faint { opacity: .25; }
+.actb.gone { visibility: hidden; }
+.disco { position: absolute; bottom: 3%; width: 28%; z-index: 4; padding: 0 1% 2%; transition: opacity .3s; }
+.disco::after { content: ''; position: absolute; left: 4%; right: 4%; bottom: -1%; height: 16%; border-radius: 50%; background: radial-gradient(#ff8ad8, #8a5cf6); z-index: -1; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
+.disco .beam { position: absolute; left: 0; right: 0; bottom: 5%; height: 150%; background: linear-gradient(rgba(255, 255, 160, .55), rgba(255, 255, 160, .12)); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); opacity: 0; z-index: -1; pointer-events: none; }
+.disco.lit .beam { opacity: 1; }
+.disco.dim { opacity: .35; }
+.diner { position: absolute; bottom: 2%; width: 27%; z-index: 4; padding: 0; }
+.tray { position: absolute; left: 44%; bottom: 4%; width: 14%; z-index: 7; pointer-events: none; }
+.ship { position: absolute; bottom: 27%; width: 19%; margin-left: -9.5%; z-index: 6; }
+.stop8 { position: absolute; bottom: 24%; width: 7%; margin-left: -3.5%; aspect-ratio: 1.6; border-radius: 50%; background: #f7d58a; box-shadow: 0 0 0 2px #fff8; display: grid; place-items: center; font-size: 4.4cqw; z-index: 4; }
+.chest { position: absolute; left: 66%; bottom: 3%; width: 15%; z-index: 5; padding: 0; }
+.chest.big { left: 34%; width: 32%; }
+.dish { position: absolute; left: 38%; bottom: 8%; width: 26%; z-index: 4; }
+.dish .heart { position: absolute; right: -10%; top: -14%; font-size: 9cqw; }
+.plate { position: absolute; left: 24%; right: 25%; bottom: 5%; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 1%; z-index: 4; font-size: 16cqw; }
+.plate span { width: 30%; display: block; }
+.lunchkid { position: absolute; bottom: 2%; width: 26%; z-index: 4; padding: 0; }
+.lunchkid > .pic { width: 84%; margin: 0 auto; }
+.lunchkid .think { display: flex; gap: 2%; justify-content: center; background: #fff; border-radius: 14px; padding: 3%; box-shadow: 0 2px 0 rgba(0, 0, 0, .15); }
+.lunchkid .think > span { width: 32%; }
+.lunchkid .think .had { opacity: .25; }
+.lbox { position: absolute; right: -4%; bottom: 0; width: 46%; display: block; }
+.lbox i { position: absolute; bottom: 22%; width: 34%; }
+.serving { width: 96px; margin: 4px auto 0; }
+.move8 { position: absolute; left: 33%; bottom: 4%; width: 34%; z-index: 4; }
+.move8 svg { position: absolute; inset: -8%; width: 116%; transform: rotate(-90deg); }
+.move8 circle { fill: rgba(255, 255, 255, .45); stroke: #ffc93c; stroke-width: 6; stroke-linecap: round; }
+.move8 > .pic { position: relative; }

@@ -7,7 +7,9 @@ import type { Card, Layer, MotionName, Role, Scene, Sentence, Word } from './typ
  */
 export function S(src: string, end: Sentence['end'] = '.'): Sentence {
   const words: Word[] = src.split(' ').map((tok) => {
-    const [main, pic] = tok.split('@');
+    // a made-up picture is written with ';' ("@like;food/pizza"), because ':' already splits the word
+    const [main, raw] = tok.split('@');
+    const pic = raw?.replace(/;/g, ':');
     const [t, r] = main.split(':');
     return { t: t.replace(/_/g, ' '), r: (r || 'small') as Role, pic: pic ? (pic.includes('/') ? pic : `sticker/${pic}`) : undefined };
   });

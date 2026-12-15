@@ -5,6 +5,7 @@ import { recordAnswer } from '../engine/store';
 import { PRAISE } from '../content/lines';
 import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
 import { Eyes, Mouth } from '../ui/faces';
+import { ExtraGame, type GameApi } from './Extra';
 import { Big, Pic, WordCard, Words, pick, shuffle, wait } from '../ui/kit';
 
 interface ActorState extends Actor {
@@ -34,6 +35,7 @@ type Panel =
   | { k: 'pop'; b: Extract<Beat, { do: 'pop' }> }
   | { k: 'paint'; b: Extract<Beat, { do: 'paint' }> }
   | { k: 'act'; b: Extract<Beat, { do: 'act' }>; misses: number; left: number }
+  | { k: 'game'; b: Extract<Beat, { do: 'game' }>; api: GameApi }
   | { k: 'face'; b: Extract<Beat, { do: 'face' }>; n: number }
   | { k: 'hide'; b: Extract<Beat, { do: 'seek' }>; found: number[]; cur: number }
   | { k: 'board'; b: Extract<Beat, { do: 'board' }>; on: string[]; target?: string; misses: number; leaving: boolean }
@@ -63,6 +65,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
   const [flash, setFlash] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
   const snapRef = useRef<() => void>(() => {});
+  const stageRef = useRef<HTMLDivElement>(null);
   const resolver = useRef<(v?: unknown) => void>(() => {});
   const [face, setFace] = useState<{ eyes?: string; mouth?: string; done?: boolean }>({});
   const faceRef = useRef<(part: 'eyes' | 'mouth', feeling: string) => void>(() => {});
@@ -484,6 +487,29 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
 
+          case 'game': {
+            const line = async (who: string, voice: string, l: Sentence | string, pose: string, rest: string) => {
+              if (!live) return;
+              patch(who, { art: pose });
+              await speak(who, voice, typeof l === 'string' ? { text: l } : { s: l });
+              patch(who, { art: rest });
+              // another line may already be in the bubble
+              setBubble((bb) => (bb?.who === who && (typeof l === 'string' ? bb.text === l : bb.s === l) ? null : bb));
+            };
+            setPanel({ k: 'game', b, api: {
+              stage: stageRef.current!,
+              host: (l) => line(H.id, H.voice, l, H.talk, H.stand),
+              kid: (l, jump) => line(K.id, K.voice, l, jump ? K.jump : K.point, K.stand),
+              record: (card, ok) => { recordAnswer(card, ok); if (!ok) onMiss?.(card); },
+              done: () => resolver.current(),
+            } });
+            await until();
+            if (!live) return;
+            setPanel(null);
+            setBubble(null);
+            break;
+          }
+
           case 'act': {
             const right = b.actions.find((a) => a.name === b.answer);
             let misses = 0;
@@ -617,7 +643,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
 
   return (
     <>
-      <div className={`stage scene ${panel?.k === 'find' ? 'finding' : ''}`}>
+      <div ref={stageRef} className={`stage scene ${panel?.k === 'find' ? 'finding' : ''}`}>
         <Pic k={story.bg} className="bgpic" />
         {Object.values(actors).map((a) => (
           <ActorView key={a.id} a={a} bounce={clapping} tappable={(panel?.k === 'find' && !isPerson(a)) || (panel?.k === 'mystery' && a.id === panel.box)} onTap={() => tapRef.current(a.id)} />
@@ -727,6 +753,8 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             return <><Words s={s} lit={-1} size="s" nopic /><div className="actions"><Big kind="soft" onClick={() => say(sentenceText(s), { voice: H.voice })}>🔊 Hear it</Big></div></>;
           })()}
         </div>
+      ) : panel?.k === 'game' ? (
+        <ExtraGame game={panel.b.game} api={panel.api} />
       ) : panel?.k === 'act' ? (
         <div className="ask">
           <div className="askq">{panel.b.answer ? '👂 Listen! Pick the action!' : `📣 You are the coach! ${'⭐'.repeat(Math.max(0, panel.left))}`}</div>

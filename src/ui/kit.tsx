@@ -26,6 +26,18 @@ export function Pic({ k, className, style }: { k: string; className?: string; st
   if (bad || (PLACEHOLDER[k] && !personal[k])) {
     return <span className={`pic ph ${className || ''}`} style={style}>{PLACEHOLDER[k] || '❔'}</span>;
   }
+  // pictures made of other pictures: "trio:a|b|c" (a group), "likes:kid|food" (a thought), and badges
+  const made = /^(trio|likes|like|yuck|can|cant):(.+)$/.exec(k);
+  if (made) {
+    const [, kind, rest] = made;
+    const badge = { like: '😋', yuck: '🤢', can: '✅', cant: '❌' }[kind];
+    return (
+      <span className={`pic made ${kind} ${className || ''}`} style={style}>
+        {rest.split('|').map((x, i) => <span key={i} className={`m${i}`}><Pic k={x} /></span>)}
+        {badge && <b>{badge}</b>}
+      </span>
+    );
+  }
   // action pictures ("act/dog-run") are two frames that take turns, so the animal really moves
   if (k.startsWith('act/')) {
     return (

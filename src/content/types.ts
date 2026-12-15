@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero';
 
 export interface Actor {
   id: string;
@@ -114,7 +114,21 @@ export type Beat =
   | { do: 'board'; crowd: { id: string; art: string; s: Sentence; card: string }[]; order: string[]; go: string }
   /** be the coach: the host says what an animal is doing, the child picks the action and the animal does it; without an answer the child picks any `free` actions */
   | { do: 'act'; who: string; stand: string; answer?: string; free?: number; actions: { name: string; icon: string; art: string; s: Sentence; card: string }[]; again: string }
+  /** a one-of-a-kind game with its own screen (src/games/Extra.tsx) */
+  | { do: 'game'; game: GameData }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
+
+interface Pick3 { s: Sentence; card: string; answer: string; options: { id: string; art: string }[] }
+export type GameData =
+  | { g: 'spot'; rounds: Pick3[] }
+  | { g: 'map'; rounds: Pick3[] }
+  | { g: 'serve'; kids: Kid[]; rounds: { s: Sentence; card: string; food: string; who: string; art: string; foods: { name: string; art: string }[] }[] }
+  | { g: 'taste'; rounds: Taste[] }
+  | { g: 'lunch'; kids: (Kid & { foods: string[] })[]; rounds: { food: string; art: string; who: string; s: Sentence; card: string; ask: string }[] }
+  | { g: 'doit'; rounds: Move[] };
+export interface Kid { name: string; art: string }
+export interface Taste { art: string; ask: string; like: Sentence; dont: Sentence }
+export interface Move { art: string; ask: string; can: Sentence; cant: Sentence; /** something a child can really try at home */ real?: boolean }
 
 export interface SceneStory {
   title: string;
@@ -139,7 +153,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit';
 
 export interface Day {
   id: string;
@@ -166,6 +180,13 @@ export interface Day {
   faces?: { feeling: string; card: string; s: Sentence }[];
   /** the coach game: the animals, standing still, and a little picture for each action */
   coach?: { animals: { name: string; art: string }[]; actions: { name: string; icon: string }[] };
+  /** spotlight game: the same action by one animal and by many */
+  twins?: [Card, Card][];
+  /** kitchen and lunch games: food name → art, and the two children */
+  foods?: Record<string, string>;
+  kids?: Kid[];
+  taste?: Taste[];
+  moves?: Move[];
   /** review days: the cards of earlier days, one list per day, for the balloon game */
   review?: Card[][];
   /** for grown-ups: what to practise at home */
