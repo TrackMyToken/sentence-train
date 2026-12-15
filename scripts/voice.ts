@@ -45,6 +45,8 @@ const SHAPE: Record<Voice, string> = {
   mum: 'aresample=44100,asetrate=44100*0.93,aresample=44100,atempo=1.06,',
   // Grandpa: deeper and a little slower
   grandpa: 'aresample=44100,asetrate=44100*0.80,aresample=44100,atempo=1.15,',
+  // Dad: between Mum and Grandpa
+  dad: 'aresample=44100,asetrate=44100*0.86,aresample=44100,atempo=1.1,',
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };

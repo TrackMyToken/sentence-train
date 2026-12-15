@@ -67,7 +67,7 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .actor { position: absolute; transform: translateX(-50%); }
 .actor .pic { width: 100%; }
 .banchor { position: absolute; transform: translateX(-50%); z-index: 10; width: max-content; max-width: 66%; }
-.sbubble { position: relative; background: #fff; border-radius: 16px; padding: 6px 10px; font-weight: 800; font-size: 4.6cqw; line-height: 1.15; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); text-align: center; transform-origin: 50% 100%; }
+.sbubble { position: relative; background: #fff; border-radius: 16px; padding: 6px 10px; font-weight: 800; font-size: 4.6cqw; line-height: 1.15; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); text-align: center; transform-origin: 50% 100%; pointer-events: none; }
 .sbubble .tail { position: absolute; bottom: -9px; width: 0; height: 0; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; margin-left: -9px; }
 .sbubble.narr { background: #fff8d6; display: flex; align-items: center; gap: 6px; font-size: 4.2cqw; }
 .narrowl { width: 9cqw; flex: none; }
@@ -211,3 +211,20 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .pathumb { width: 90px; height: 90px; border-radius: 18px; background: #f1f5fb; display: grid; place-items: center; padding: 6px; box-shadow: inset 0 0 0 3px #cbd5e4; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- balloon pop ---------- */
+.balloons { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.balloon { position: absolute; width: 20%; margin-left: -10%; bottom: 0; animation: rise 8s linear infinite; pointer-events: auto; }
+.balloon button { display: block; position: relative; width: 100%; padding: 0; touch-action: manipulation; }
+/* the drawing has empty margins: enlarge it so only the balloon itself is tappable */
+.balloon button > .pic { width: 160%; max-width: none; margin-left: -30%; display: block; }
+.balloon .faded { opacity: .35; }
+.cargo { position: absolute; left: 20%; top: 15%; width: 60%; aspect-ratio: 1; background: rgba(255, 255, 255, .88); border-radius: 50%; display: grid; place-items: center; overflow: hidden; }
+.cargo .pic { width: 84%; max-height: 84%; object-fit: contain; }
+.balloon .gone { opacity: 0; }
+.prize { position: absolute; left: 35%; bottom: 8%; width: 30%; }
+.prize .pic { width: 100%; }
+.burst { position: absolute; left: 50%; top: 45%; font-size: 5cqw; }
+.burst i { position: absolute; font-style: normal; margin: -10px; }
+.balloons.stopped .balloon { animation-play-state: paused; }
+@keyframes rise { from { transform: translateY(100%); } to { transform: translateY(-62cqw); } }

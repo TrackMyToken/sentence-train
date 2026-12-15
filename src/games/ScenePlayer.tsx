@@ -30,6 +30,7 @@ type Panel =
   | { k: 'mystery'; box: string }
   | { k: 'sort'; b: Extract<Beat, { do: 'sort' }> }
   | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
+  | { k: 'pop'; b: Extract<Beat, { do: 'pop' }> }
   | { k: 'ask'; b: Extract<Beat, { do: 'ask' }> };
 
 const sentenceText = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
@@ -300,6 +301,26 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
 
+          case 'pop': {
+            patch(H.id, { art: H.talk });
+            setPanel({ k: 'pop', b });
+            // the balloons are already rising while the sentence is said
+            // (the bubble goes away afterwards, so it never covers a balloon)
+            speak(H.id, H.voice, { s: b.s }).then(() => live && setBubble((bb) => (bb?.who === H.id ? null : bb)));
+            const missed = (await until()) as boolean;
+            if (!live) return;
+            patch(H.id, { art: H.stand });
+            patch(K.id, { art: K.jump });
+            if (!(await speak(K.id, K.voice, { s: b.s }))) return;
+            await wait(300);
+            setPanel(null);
+            patch(K.id, { art: K.stand });
+            setBubble(null);
+            recordAnswer(b.card, !missed);
+            if (missed) onMiss?.(b.card);
+            break;
+          }
+
           case 'echo': {
             patch(K.id, { art: K.point });
             if (!(await speak(b.who, b.voice, { s: b.s }))) return;
@@ -348,6 +369,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             </SpeechBubble>
           )}
         </AnimatePresence>
+        {panel?.k === 'pop' && <Balloons key={panel.b.card + panel.b.target} b={panel.b} host={H.voice} onDone={(missed) => resolver.current(missed)} />}
         {panel?.k === 'snap' && <div className="viewfinder"><i /><i /><i /><i /></div>}
         {flash > 0 && Date.now() - flash < 400 && <motion.div key={flash} className="flash" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.4 }} />}
         {photo && (
@@ -368,6 +390,12 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
         <div className="ask">
           <div className="askq">📸 {panel.b.prompt}</div>
           <div className="actions"><Big onClick={() => snapRef.current()}>📸 SNAP!</Big></div>
+        </div>
+      ) : panel?.k === 'pop' ? (
+        <div className="ask">
+          <div className="askq">🎈 Pop the right balloon!</div>
+          <Words s={panel.b.s} lit={-1} size="s" nopic />
+          <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(panel.b.s), { voice: H.voice })}>🔊 Hear it</Big></div>
         </div>
       ) : panel?.k === 'judge' ? (
         <JudgePanel b={panel.b} host={H.voice} onDone={(missed) => resolver.current(missed)} />
@@ -490,6 +518,50 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
         ))}
       </div>
       <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(s), { voice: 'kid' })}>🔊 Hear Leo</Big></div>
+    </div>
+  );
+}
+
+/** balloons rise again and again, each carrying a thing; the right one bursts */
+function Balloons({ b, host, onDone }: { b: Extract<Beat, { do: 'pop' }>; host: string; onDone: (missed: boolean) => void }) {
+  const [popped, setPopped] = useState(false);
+  const [shake, setShake] = useState('');
+  const missed = useRef(false);
+  const tap = async (id: string) => {
+    if (popped) return;
+    if (id === b.target) {
+      setPopped(true); sfx.clap(); sfx.yay();
+      await say(pick(PRAISE));
+      onDone(missed.current);
+    } else {
+      missed.current = true; sfx.oops(); setShake(id); setTimeout(() => setShake(''), 500);
+      await say(id);
+      await say(sentenceText(b.s), { voice: host });
+    }
+  };
+  return (
+    <div className={`balloons ${popped ? 'stopped' : ''}`}>
+      {b.balloons.map((x, i) => {
+        const hit = popped && x.id === b.target;
+        return (
+          <div key={x.id} className="balloon" style={{ left: `${30 + i * 20}%`, animationDuration: `${8 + i}s`, animationDelay: `${-2.2 - ((i * 2) % 3) * 1.1}s` }}>
+            <motion.button aria-label={x.id} className={popped && !hit ? 'faded' : ''} onPointerDown={() => tap(x.id)} animate={shake === x.id ? { x: [0, -8, 8, -5, 0] } : {}} transition={{ duration: 0.4 }}>
+              <Pic k={x.balloon} className={hit ? 'gone' : ''} />
+              {!hit && <span className="cargo"><Pic k={x.art} /></span>}
+              {hit && <span className="burst">{['🎉', '✨', '⭐', '🎊', '✨', '⭐'].map((e, k) => (
+                <motion.i key={k} initial={{ x: 0, y: 0, opacity: 1 }} animate={{ x: Math.cos(k * 1.05) * 46, y: Math.sin(k * 1.05) * 46, opacity: 0 }} transition={{ duration: 0.9 }}>{e}</motion.i>
+              ))}</span>}
+            </motion.button>
+          </div>
+        );
+      })}
+      {popped && (
+        <div className="prize">
+          <motion.div initial={{ scale: 0.2, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 10 }}>
+            <Pic k={b.balloons.find((x) => x.id === b.target)!.art} />
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }

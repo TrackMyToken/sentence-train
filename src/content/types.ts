@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad';
 
 export interface Actor {
   id: string;
@@ -102,6 +102,8 @@ export type Beat =
   /** two big choices (big / small, hot / cold…); then the kid character says the sentence */
   | { do: 'sort'; prompt: string; options: { label: string; art: string; value: string }[]; answer: string; s: Sentence; card: string; again: string }
   /** animals parade past a camera frame; the child snaps when the named one is in the frame */
+  /** balloons float up, each carrying a thing; the host says a sentence, the child pops the one it is about */
+  | { do: 'pop'; balloons: { id: string; art: string; balloon: string }[]; target: string; s: Sentence; card: string; again: string }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
@@ -127,7 +129,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop';
 
 export interface Day {
   id: string;
@@ -148,6 +150,8 @@ export interface Day {
   sort?: { prompt: string; options: { label: string; art: string; value: string }[] };
   chant: Sentence[];
   cards: Card[];
+  /** review days: the cards of earlier days, one list per day, for the balloon game */
+  review?: Card[][];
   /** for grown-ups: what to practise at home */
   tip: string;
   /** reward sticker art key */

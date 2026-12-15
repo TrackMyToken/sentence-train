@@ -35,6 +35,7 @@ export const MUM = {
   catch: (n: string) => `Catch the ${n}!`,
   snap: (n: string) => `Take a photo of the ${n}!`,
   wait: 'Wait for it!',
+  pop: 'Listen! Pop the right balloon!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
   judge: 'Is Leo right?',
@@ -56,6 +57,7 @@ export const HOOT = {
   catch: 'Catch the toys!',
   sort: 'Big or small?',
   snap: 'Photo time!',
+  pop: 'Balloons! Pop, pop, pop!',
 };
 
 const fixLine = (c: Card) => (c.thing!.value ? MUM.fixSay(c.thing!.value) : MUM.fix(c.thing!.name));
@@ -63,6 +65,15 @@ const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
 const placed = (cards: Card[]) => cards.filter((c) => c.thing);
+/** shuffle, then take turns between groups, so a review day mixes all its sentence patterns */
+export function draw(cards: Card[]): Card[] {
+  const groups = new Map<string, Card[]>();
+  for (const c of shuffle(cards)) groups.set(c.group ?? '', [...(groups.get(c.group ?? '') ?? []), c]);
+  const lists = shuffle([...groups.values()]);
+  const out: Card[] = [];
+  while (out.length < cards.length) for (const l of lists) { const c = l.pop(); if (c) out.push(c); }
+  return out;
+}
 
 /** put each card's thing on a free spot where it lives (fall back to grass, then the path) */
 function place(world: World, cards: Card[]): Actor[] {
@@ -87,7 +98,7 @@ const addAll = (actors: Actor[]): Beat[] => actors.map((actor) => ({ do: 'add', 
 
 /** three things around the park, Mum asks for one; the child taps it, then Leo says it */
 export function findEpisode(day: Day, world: World, rounds = 3): SceneStory {
-  const pool = shuffle(placed(day.cards));
+  const pool = draw(placed(day.cards));
   const beats: Beat[] = [caption(HOOT.find)];
   for (let r = 0; r < rounds; r++) {
     const three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
@@ -100,7 +111,7 @@ export function findEpisode(day: Day, world: World, rounds = 3): SceneStory {
 
 /** Leo wants to say what he sees, but his words are mixed up */
 export function buildEpisode(day: Day, world: World, rounds = 3): SceneStory {
-  const pool = shuffle(placed(day.cards)).slice(0, rounds);
+  const pool = draw(placed(day.cards)).slice(0, rounds);
   const beats: Beat[] = [caption(HOOT.build)];
   for (const c of pool) {
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'say', who: hostOf(world).id, voice: hostOf(world).voice, text: MUM.help }, { do: 'build', who: kidOf(world).id, voice: kidOf(world).voice, s: c.s, card: c.id });
@@ -111,13 +122,13 @@ export function buildEpisode(day: Day, world: World, rounds = 3): SceneStory {
 /** Leo says something; sometimes it is silly */
 export function judgeEpisode(day: Day, world: World, rounds = 3): SceneStory {
   const all = placed(day.cards);
-  const pool = shuffle(all).slice(0, rounds);
+  const pool = draw(all).slice(0, rounds);
   const beats: Beat[] = [caption(HOOT.judge)];
   pool.forEach((c, i) => {
     // at least one true and one silly in every set of three
     const silly = i === 0 ? true : i === 1 ? false : Math.random() < 0.5;
     // many animals share "It is big.", so the silly one must be a different sentence
-    const other = shuffle(all.filter((x) => x.s.id !== c.s.id))[0];
+    const other = shuffle(all.filter((x) => x.s.id !== c.s.id && x.group === c.group))[0];
     const said: Sentence = silly ? other.s : c.s;
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 300 });
     beats.push({ do: 'judge', who: kidOf(world).id, voice: kidOf(world).voice, said, truth: c.s, card: c.id, judge: MUM.judge, fix: fixLine(c), right: MUM.right, again: MUM.again });
@@ -148,7 +159,7 @@ export function chantEpisode(day: Day, world: World): SceneStory {
 
 /** new things arrive; Mum turns to the child: what do you see? */
 export function talkEpisode(day: Day, world: World, rounds = 4): SceneStory {
-  const pool = shuffle(placed(day.cards)).slice(0, rounds);
+  const pool = draw(placed(day.cards)).slice(0, rounds);
   const beats: Beat[] = [caption(HOOT.talk)];
   for (const c of pool) {
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 400 });
@@ -159,7 +170,7 @@ export function talkEpisode(day: Day, world: World, rounds = 4): SceneStory {
 
 /** NEW GAME - mystery box: a gift wobbles; the child taps it; a thing pops out and gets named */
 export function mysteryEpisode(day: Day, world: World, rounds = 3): SceneStory {
-  const pool = shuffle(placed(day.cards)).slice(0, rounds);
+  const pool = draw(placed(day.cards)).slice(0, rounds);
   const H = hostOf(world), K = kidOf(world);
   const spot = world.spots.box?.[0] ?? { x: 64, y: 92, size: 22 };
   const beats: Beat[] = [caption(HOOT.box)];
@@ -177,7 +188,7 @@ export function mysteryEpisode(day: Day, world: World, rounds = 3): SceneStory {
 
 /** NEW GAME - catch it: things fly back and forth; the child catches the one that is named */
 export function catchEpisode(day: Day, world: World, rounds = 3): SceneStory {
-  const pool = shuffle(placed(day.cards));
+  const pool = draw(placed(day.cards));
   const H = hostOf(world);
   const lanes = world.spots.air ?? [{ x: 50, y: 40, size: 15 }, { x: 50, y: 62, size: 15 }, { x: 50, y: 84, size: 15 }];
   const beats: Beat[] = [caption(HOOT.catch)];
@@ -210,7 +221,7 @@ export function sortEpisode(day: Day, world: World, rounds = 4): SceneStory {
 
 /** NEW GAME - photo snap: animals walk past a camera frame; snap the one that is named */
 export function snapEpisode(day: Day, world: World, rounds = 2): SceneStory {
-  const pool = shuffle(placed(day.cards));
+  const pool = draw(placed(day.cards));
   const beats: Beat[] = [caption(HOOT.snap)];
   for (let r = 0; r < rounds; r++) {
     const three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
@@ -221,6 +232,23 @@ export function snapEpisode(day: Day, world: World, rounds = 2): SceneStory {
   return scene(world, 'Photo snap', beats);
 }
 
+/** NEW GAME - balloon pop: balloons rise with things from earlier days; pop the one the sentence is about */
+export function popEpisode(day: Day, world: World): SceneStory {
+  const beats: Beat[] = [caption(HOOT.pop), { do: 'say', who: hostOf(world).id, voice: hostOf(world).voice, text: MUM.pop }];
+  const lists = day.review ?? [day.cards];
+  // one round per earlier day, then one more from the newest
+  for (const cards of [...lists, lists[lists.length - 1]]) {
+    const pool = shuffle(placed(cards));
+    const target = pool[0];
+    // "It is big." fits many animals: the others must not fit the sentence
+    const wrong = pool.filter((c) => c.s.id !== target.s.id).slice(0, 2);
+    const colours = shuffle(['red', 'blue', 'yellow', 'green']);
+    const balloons = shuffle([target, ...wrong]).map((c, i) => ({ id: c.thing!.name, art: c.thing!.art, balloon: `sticker/balloon-${colours[i]}` }));
+    beats.push({ do: 'clear' }, { do: 'pop', balloons, target: target.thing!.name, s: target.s, card: target.id, again: MUM.again });
+  }
+  return scene(world, 'Balloon pop', beats);
+}
+
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
@@ -229,6 +257,10 @@ export function practiceLines(day: Day): [string, Voice][] {
   const H = day.world!.cast.host.voice, K = day.world!.cast.kid.voice;
   Object.values(HOOT).forEach((t) => out.push([t, 'hoot']));
   [MUM.help, MUM.judge, MUM.right, MUM.again, MUM.echo, MUM.clap, MUM.box, MUM.whatIs, MUM.wait].forEach((t) => out.push([t, H]));
+  if (day.flow?.includes('pop')) {
+    out.push([MUM.pop, H]);
+    for (const c of placed((day.review ?? [day.cards]).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);
+  }
   if (day.sort) out.push([day.sort.prompt, H]);
   for (const c of placed(day.cards)) {
     const n = c.thing!.name;

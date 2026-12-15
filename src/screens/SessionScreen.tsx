@@ -5,7 +5,7 @@ import { getProgress, markPlayedToday, update, useProgress } from '../engine/sto
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
-import { buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, mysteryEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
+import { buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, draw, mysteryEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
@@ -29,7 +29,7 @@ const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => 
 
 /** today's lesson: a fixed teaching arc with games drawn fresh each time */
 function plan(day: Day): Step[] {
-  const cards = shuffle(day.cards);
+  const cards = draw(day.cards);
   const steps: Step[] = [{ k: 'intro' }];
   // recap: earlier days' sentences he missed most, then random ones
   const earlier = DAYS.filter((d) => d.n < day.n).flatMap((d) => d.cards);
@@ -53,6 +53,7 @@ function plan(day: Day): Step[] {
       catch: () => sc(catchEpisode(day, w), 'catch', 'Catch it!'),
       sort: () => sc(sortEpisode(day, w), 'sort', day.sort?.prompt ?? 'Which one?'),
       snap: () => sc(snapEpisode(day, w), 'snap', 'Photo time!'),
+      pop: () => sc(popEpisode(day, w), 'pop', 'Pop the balloon!'),
     };
     const flow: Episode[] = day.flow ?? ['echo', 'chant', 'find', 'build', 'judge', 'talk'];
     steps.push({ k: 'story' }, ...flow.map((e) => make[e]()), { k: 'reward' });
