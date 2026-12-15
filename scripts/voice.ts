@@ -49,6 +49,8 @@ const SHAPE: Record<Voice, string> = {
   dad: 'aresample=44100,asetrate=44100*0.86,aresample=44100,atempo=1.1,',
   // Miss Rosie: light and cheerful, a little above Hoot
   teacher: 'aresample=44100,asetrate=44100*1.08,aresample=44100,atempo=0.95,',
+  // Momo the monkey: small and squeaky
+  monkey: 'aresample=44100,asetrate=44100*1.42,aresample=44100,atempo=0.8,',
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };

@@ -39,6 +39,8 @@ export const MUM = {
   paint: 'Listen, then paint it!',
   paintFree: 'Now you choose! Paint it any colour!',
   oops: 'Oops! Listen again!',
+  face: 'Listen, then make my face!',
+  faceFree: 'Now make a funny face!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
   judge: 'Is Leo right?',
@@ -62,9 +64,11 @@ export const HOOT = {
   snap: 'Photo time!',
   pop: 'Balloons! Pop, pop, pop!',
   paint: 'Splash! Let’s paint!',
+  face: 'Where are the eyes? Where is the mouth?',
+  sillyFace: 'Ha ha ha! What a silly face!',
 };
 
-const fixLine = (c: Card) => (c.thing!.value ? MUM.fixSay(c.thing!.value) : MUM.fix(c.thing!.name));
+const fixLine = (c: Card) => c.thing!.fix ?? (c.thing!.value ? MUM.fixSay(c.thing!.value) : MUM.fix(c.thing!.name));
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
@@ -276,6 +280,26 @@ export function paintEpisode(day: Day, world: World, rounds = 3, free = 2): Scen
   return scene(world, 'Paint it', beats);
 }
 
+/** NEW GAME - face maker: hear "I am sad.", then pick the eyes and the mouth that fit; last, a free funny face */
+export function faceEpisode(day: Day, world: World, rounds = 3): SceneStory {
+  const all = day.faces!;
+  const names = all.map((f) => f.feeling);
+  const H = hostOf(world);
+  const beats: Beat[] = [caption(HOOT.face), { do: 'say', who: H.id, voice: H.voice, text: MUM.face }];
+  // a yawn and a surprised "oh!" are both round mouths: never offer them together
+  const round = ['sleepy', 'surprised'];
+  const three = (right: string) => {
+    const wrong = shuffle(names.filter((n) => n !== right && !(round.includes(right) && round.includes(n))));
+    const [a, ...rest] = wrong;
+    return shuffle([right, a, rest.find((n) => !(round.includes(a) && round.includes(n)))!]);
+  };
+  for (const f of shuffle(all).slice(0, rounds)) {
+    beats.push({ do: 'clear' }, { do: 'face', answer: f.feeling, options: { eyes: three(f.feeling), mouths: three(f.feeling) }, faces: all, card: f.card, again: MUM.oops, silly: HOOT.sillyFace });
+  }
+  beats.push({ do: 'say', who: H.id, voice: H.voice, text: MUM.faceFree }, { do: 'face', options: { eyes: names, mouths: names }, faces: all, again: MUM.oops, silly: HOOT.sillyFace });
+  return scene(world, 'Make a face', beats);
+}
+
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
@@ -287,6 +311,10 @@ export function practiceLines(day: Day): [string, Voice][] {
   if (day.flow?.includes('pop')) {
     out.push([MUM.pop, H]);
     for (const c of placed((day.review ?? [day.cards]).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);
+  }
+  if (day.faces) {
+    [MUM.face, MUM.faceFree, MUM.oops].forEach((t) => out.push([t, H]));
+    for (const f of day.faces) out.push([sentence(f.s), H], [sentence(f.s), K]);
   }
   if (day.paint) {
     [MUM.paint, MUM.paintFree, MUM.oops].forEach((t) => out.push([t, H]));

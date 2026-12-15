@@ -4,6 +4,7 @@ import { say, sfx, stop } from '../engine/audio';
 import { recordAnswer } from '../engine/store';
 import { PRAISE } from '../content/lines';
 import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
+import { Eyes, Mouth } from '../ui/faces';
 import { Big, Pic, WordCard, Words, pick, shuffle, wait } from '../ui/kit';
 
 interface ActorState extends Actor {
@@ -32,6 +33,7 @@ type Panel =
   | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
   | { k: 'pop'; b: Extract<Beat, { do: 'pop' }> }
   | { k: 'paint'; b: Extract<Beat, { do: 'paint' }> }
+  | { k: 'face'; b: Extract<Beat, { do: 'face' }>; n: number }
   | { k: 'ask'; b: Extract<Beat, { do: 'ask' }> };
 
 const sentenceText = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
@@ -59,6 +61,8 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
   const [photo, setPhoto] = useState<string | null>(null);
   const snapRef = useRef<() => void>(() => {});
   const resolver = useRef<(v?: unknown) => void>(() => {});
+  const [face, setFace] = useState<{ eyes?: string; mouth?: string; done?: boolean }>({});
+  const faceRef = useRef<(part: 'eyes' | 'mouth', feeling: string) => void>(() => {});
   const paintRef = useRef<(colour: string) => void>(() => {});
   const tapRef = useRef<(id: string) => void>(() => {});
   const ref = useRef(actors);
@@ -304,6 +308,55 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
 
+          case 'face': {
+            const right = b.faces.find((f) => f.feeling === b.answer);
+            const made: { eyes?: string; mouth?: string } = {};
+            let missed = false;
+            let busy = false;
+            const tell = async () => { if (!right) return; await speak(H.id, H.voice, { s: right.s }); if (live && !busy) setBubble(null); };
+            faceRef.current = async (part, feeling) => {
+              if (busy) return;
+              busy = true;
+              sfx.pop();
+              setFace({ ...made, [part]: feeling });
+              if (right && feeling !== right.feeling) {
+                missed = true;
+                sfx.oops();
+                await speak(H.id, H.voice, { text: b.again });
+                if (!live) return;
+                setFace({ ...made });
+                busy = false;
+                await tell();
+                return;
+              }
+              made[part] = feeling;
+              if (part === 'eyes') { await wait(250); busy = false; return; }
+              setFace({ ...made, done: true });
+              sfx.yay();
+              setBubble(null);
+              const same = b.faces.find((f) => f.feeling === made.eyes && f.feeling === made.mouth);
+              if (right) await say(pick(PRAISE));
+              patch(K.id, { art: K.jump });
+              if (same) await speak(K.id, K.voice, { s: same.s });
+              else await speak('hoot', 'hoot', { text: b.silly });
+              resolver.current();
+            };
+            setFace({});
+            patch(H.id, { art: H.talk });
+            setPanel({ k: 'face', b, n: Date.now() });
+            tell();
+            await until();
+            if (!live) return;
+            await wait(700);
+            setPanel(null);
+            patch(H.id, { art: H.stand });
+            patch(K.id, { art: K.stand });
+            setBubble(null);
+            if (b.card) recordAnswer(b.card, !missed);
+            if (b.card && missed) onMiss?.(b.card);
+            break;
+          }
+
           case 'paint': {
             const right = b.colours.find((c) => c.name === b.answer);
             let missed = false;
@@ -418,6 +471,13 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             </SpeechBubble>
           )}
         </AnimatePresence>
+        {panel?.k === 'face' && (
+          <motion.div key={panel.n} className="facemaker" initial={{ scale: 0 }} animate={face.done ? { scale: [1, 1.15, 1], rotate: [0, -6, 6, 0] } : { scale: 1 }}>
+            <Pic k="face/blank" />
+            {face.eyes && <motion.span key={`e${face.eyes}`} className="fpart e" initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}><Eyes f={face.eyes} /></motion.span>}
+            {face.mouth && <motion.span key={`m${face.mouth}`} className="fpart m" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}><Mouth f={face.mouth} /></motion.span>}
+          </motion.div>
+        )}
         {panel?.k === 'pop' && <Balloons key={panel.b.card + panel.b.target} b={panel.b} host={H.voice} onDone={(missed) => resolver.current(missed)} />}
         {panel?.k === 'snap' && <div className="viewfinder"><i /><i /><i /><i /></div>}
         {flash > 0 && Date.now() - flash < 400 && <motion.div key={flash} className="flash" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.4 }} />}
@@ -440,6 +500,8 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           <div className="askq">📸 {panel.b.prompt}</div>
           <div className="actions"><Big onClick={() => snapRef.current()}>📸 SNAP!</Big></div>
         </div>
+      ) : panel?.k === 'face' ? (
+        <FacePanel key={panel.n} b={panel.b} host={H.voice} step={face.done ? 'done' : face.eyes && !(panel.b.answer && face.eyes !== panel.b.answer) ? 'mouth' : 'eyes'} onPick={(p, f) => faceRef.current(p, f)} />
       ) : panel?.k === 'paint' ? (
         <PaintPanel key={panel.b.card} b={panel.b} host={H.voice} onPick={(c) => paintRef.current(c)} />
       ) : panel?.k === 'pop' ? (
@@ -569,6 +631,33 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
         ))}
       </div>
       <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(s), { voice: 'kid' })}>🔊 Hear Leo</Big></div>
+    </div>
+  );
+}
+
+/** pick the eyes, then the mouth */
+function FacePanel({ b, host, step, onPick }: { b: Extract<Beat, { do: 'face' }>; host: string; step: 'eyes' | 'mouth' | 'done'; onPick: (part: 'eyes' | 'mouth', feeling: string) => void }) {
+  const right = b.faces.find((f) => f.feeling === b.answer);
+  // after two wrong picks for a part the right one wiggles
+  const [misses, setMisses] = useState({ eyes: 0, mouth: 0 });
+  const part = step === 'eyes' ? 'eyes' : 'mouth';
+  const list = part === 'eyes' ? b.options.eyes : b.options.mouths;
+  return (
+    <div className="ask">
+      <div className="askq">{part === 'eyes' ? '👀 Pick the eyes!' : '👄 Pick the mouth!'}</div>
+      <div className={`parts n${list.length}`}>
+        {list.map((f) => {
+          const hint = f === b.answer && misses[part] > 1;
+          return (
+            <motion.button key={part + f} className="part" aria-label={`${f} ${part}`} disabled={step === 'done'} whileTap={{ scale: 0.88 }}
+              animate={hint ? { rotate: [-6, 6], scale: 1.08 } : { rotate: 0, scale: 1 }} transition={hint ? { duration: 0.35, repeat: Infinity, repeatType: 'mirror' } : { duration: 0.15 }}
+              onClick={() => { if (b.answer && f !== b.answer) setMisses((m) => ({ ...m, [part]: m[part] + 1 })); onPick(part, f); }}>
+              {part === 'eyes' ? <Eyes f={f} /> : <Mouth f={f} />}
+            </motion.button>
+          );
+        })}
+      </div>
+      {right && <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(right.s), { voice: host })}>🔊 Hear it</Big></div>}
     </div>
   );
 }

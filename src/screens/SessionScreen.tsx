@@ -5,7 +5,7 @@ import { getProgress, markPlayedToday, update, useProgress } from '../engine/sto
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
-import { buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, draw, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
+import { buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
@@ -54,6 +54,7 @@ function plan(day: Day): Step[] {
       sort: () => sc(sortEpisode(day, w), 'sort', day.sort?.prompt ?? 'Which one?'),
       snap: () => sc(snapEpisode(day, w), 'snap', 'Photo time!'),
       paint: () => sc(paintEpisode(day, w), 'paint', 'Paint it!'),
+      face: () => sc(faceEpisode(day, w), 'face', 'Make a face!'),
       pop: () => sc(popEpisode(day, w), 'pop', 'Pop the balloon!'),
     };
     const flow: Episode[] = day.flow ?? ['echo', 'chant', 'find', 'build', 'judge', 'talk'];

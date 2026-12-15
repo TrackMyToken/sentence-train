@@ -45,7 +45,7 @@ export interface Card {
   /** cards in the same group make good wrong answers for each other */
   group?: string;
   /** the thing this card is about, for placing it in a story scene */
-  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number; /** the question in the find game, when it is not "find the <name>" */ find?: string };
+  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number; /** the question in the find game, when it is not "find the <name>" */ find?: string; /** what the host says when Leo was silly about it */ fix?: string };
 }
 
 /** where a thing belongs in a scene */
@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey';
 
 export interface Actor {
   id: string;
@@ -106,6 +106,8 @@ export type Beat =
   | { do: 'pop'; balloons: { id: string; art: string; balloon: string }[]; target: string; s: Sentence; card: string; again: string }
   /** a colourless thing and paint pots; the host says its colour (answer), or the child chooses freely (no answer) */
   | { do: 'paint'; who: string; base: string; prompt?: string; answer?: string; colours: { name: string; art: string; done: string; s: Sentence }[]; card: string; again: string }
+  /** a blank face: the child adds eyes, then a mouth; with an answer they must match the sentence, without one any face goes */
+  | { do: 'face'; answer?: string; options: { eyes: string[]; mouths: string[] }; faces: { feeling: string; s: Sentence }[]; card?: string; again: string; silly: string }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
@@ -131,7 +133,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face';
 
 export interface Day {
   id: string;
@@ -154,6 +156,8 @@ export interface Day {
   cards: Card[];
   /** the painting game: its colours, the colourless picture of a thing, and the sentence for a painted thing */
   paint?: { colours: { name: string; art: string }[]; base: (thing: string) => string; say: (thing: string, colour: string) => Sentence };
+  /** the face maker: feelings with drawn eyes and mouths, and their sentences */
+  faces?: { feeling: string; card: string; s: Sentence }[];
   /** review days: the cards of earlier days, one list per day, for the balloon game */
   review?: Card[][];
   /** for grown-ups: what to practise at home */

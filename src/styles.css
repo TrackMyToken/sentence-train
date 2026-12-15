@@ -234,3 +234,14 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .pots.n6 { grid-template-columns: repeat(3, 1fr); }
 .pot { background: rgba(255, 255, 255, .9); border-radius: 20px; padding: 6px; box-shadow: 0 5px 0 rgba(0, 0, 0, .15); touch-action: manipulation; }
 .pots.n6 .pot { padding: 4px 22px; }
+
+/* ---------- face maker ---------- */
+.facemaker { position: absolute; left: 31%; bottom: 3%; width: 38%; z-index: 7; }
+.facemaker .pic { width: 100%; }
+.fpart { position: absolute; display: block; }
+.fpart svg, .part svg { display: block; width: 100%; height: auto; }
+.fpart.e { left: 23%; top: 40%; width: 54%; }
+.fpart.m { left: 34%; top: 69%; width: 33%; }
+.parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+.part { background: #ffe1c4; border-radius: 20px; padding: 12px 8px; min-height: 84px; display: grid; place-items: center; box-shadow: 0 5px 0 rgba(0, 0, 0, .15); touch-action: manipulation; }
+.part .mouth { width: 92%; }
