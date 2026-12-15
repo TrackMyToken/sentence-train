@@ -228,3 +228,9 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .burst i { position: absolute; font-style: normal; margin: -10px; }
 .balloons.stopped .balloon { animation-play-state: paused; }
 @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(-62cqw); } }
+
+/* ---------- paint it ---------- */
+.pots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0; }
+.pots.n6 { grid-template-columns: repeat(3, 1fr); }
+.pot { background: rgba(255, 255, 255, .9); border-radius: 20px; padding: 6px; box-shadow: 0 5px 0 rgba(0, 0, 0, .15); touch-action: manipulation; }
+.pots.n6 .pot { padding: 4px 22px; }

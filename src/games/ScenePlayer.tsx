@@ -31,6 +31,7 @@ type Panel =
   | { k: 'sort'; b: Extract<Beat, { do: 'sort' }> }
   | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
   | { k: 'pop'; b: Extract<Beat, { do: 'pop' }> }
+  | { k: 'paint'; b: Extract<Beat, { do: 'paint' }> }
   | { k: 'ask'; b: Extract<Beat, { do: 'ask' }> };
 
 const sentenceText = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
@@ -58,6 +59,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
   const [photo, setPhoto] = useState<string | null>(null);
   const snapRef = useRef<() => void>(() => {});
   const resolver = useRef<(v?: unknown) => void>(() => {});
+  const paintRef = useRef<(colour: string) => void>(() => {});
   const tapRef = useRef<(id: string) => void>(() => {});
   const ref = useRef(actors);
   ref.current = actors;
@@ -98,7 +100,8 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
           case 'pose':
-            patch(b.who, { art: b.art, ...(b.flip !== undefined ? { flip: b.flip } : {}) });
+            if (b.splash) sfx.whoosh();
+            patch(b.who, { art: b.art, ...(b.flip !== undefined ? { flip: b.flip } : {}), ...(b.splash ? { cheer: Date.now() } : {}) });
             await wait(150);
             break;
           case 'show':
@@ -301,6 +304,52 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             break;
           }
 
+          case 'paint': {
+            const right = b.colours.find((c) => c.name === b.answer);
+            let missed = false;
+            let busy = false;
+            paintRef.current = async (name) => {
+              if (busy) return;
+              busy = true;
+              const c = b.colours.find((x) => x.name === name)!;
+              sfx.whoosh();
+              patch(b.who, { art: c.done, cheer: Date.now() });
+              if (!right || c === right) {
+                sfx.yay();
+                await say(pick(PRAISE));
+                patch(K.id, { art: K.jump });
+                await speak(K.id, K.voice, { s: c.s });
+                resolver.current();
+                return;
+              }
+              // wrong colour: Leo says what it is now, then the paint is washed off
+              missed = true;
+              sfx.oops();
+              patch(K.id, { art: K.point });
+              await speak(K.id, K.voice, { s: c.s });
+              patch(K.id, { art: K.stand });
+              await speak(H.id, H.voice, { text: b.again });
+              if (!live) return;
+              patch(b.who, { art: b.base });
+              busy = false;
+              await speak(H.id, H.voice, { s: right.s });
+              if (!busy) setBubble(null);
+            };
+            patch(H.id, { art: H.talk });
+            setPanel({ k: 'paint', b });
+            if (right) speak(H.id, H.voice, { s: right.s }).then(() => live && !busy && setBubble(null));
+            await until();
+            if (!live) return;
+            await wait(500);
+            setPanel(null);
+            patch(H.id, { art: H.stand });
+            patch(K.id, { art: K.stand });
+            setBubble(null);
+            if (right) recordAnswer(b.card, !missed);
+            if (missed) onMiss?.(b.card);
+            break;
+          }
+
           case 'pop': {
             patch(H.id, { art: H.talk });
             setPanel({ k: 'pop', b });
@@ -391,6 +440,8 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           <div className="askq">📸 {panel.b.prompt}</div>
           <div className="actions"><Big onClick={() => snapRef.current()}>📸 SNAP!</Big></div>
         </div>
+      ) : panel?.k === 'paint' ? (
+        <PaintPanel key={panel.b.card} b={panel.b} host={H.voice} onPick={(c) => paintRef.current(c)} />
       ) : panel?.k === 'pop' ? (
         <div className="ask">
           <div className="askq">🎈 Pop the right balloon!</div>
@@ -518,6 +569,26 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
         ))}
       </div>
       <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(s), { voice: 'kid' })}>🔊 Hear Leo</Big></div>
+    </div>
+  );
+}
+
+/** paint pots to choose from; listening rounds can be heard again */
+function PaintPanel({ b, host, onPick }: { b: Extract<Beat, { do: 'paint' }>; host: string; onPick: (colour: string) => void }) {
+  const right = b.colours.find((c) => c.name === b.answer);
+  // after two wrong pots the right one wiggles
+  const [misses, setMisses] = useState(0);
+  const hint = right && misses > 1;
+  return (
+    <div className="ask">
+      <div className="askq">{right ? '🎨 Listen and paint it!' : '🎨 Any colour you like!'}</div>
+      <div className={`pots n${b.colours.length}`}>
+        {b.colours.map((c) => (
+          <motion.button key={c.name} className="pot" aria-label={c.name} whileTap={{ scale: 0.88 }} animate={hint && c === right ? { rotate: [-7, 7], scale: 1.08 } : { rotate: 0, scale: 1 }} transition={hint && c === right ? { duration: 0.35, repeat: Infinity, repeatType: 'mirror' } : { duration: 0.15 }}
+            onClick={() => { if (right && c !== right) setMisses((m) => m + 1); onPick(c.name); }}><Pic k={c.art} /></motion.button>
+        ))}
+      </div>
+      {right && <div className="actions"><Big kind="soft" onClick={() => say(sentenceText(right.s), { voice: host })}>🔊 Hear it</Big></div>}
     </div>
   );
 }

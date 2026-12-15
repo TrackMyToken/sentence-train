@@ -2,6 +2,8 @@
 
 usage: python3 scripts/slice_sheet.py raw/sheet.png COLS ROWS name1,name2,... [out_dir]
 
+When a drawing pokes over its cell's edge, add --overlap 0.1 to cut 10% wider cells.
+
 For each cell: remove the white background by flood-filling from the cell border
 (white inside the sticker, like eyes, is kept), trim, pad, resize to 320px and save as
 public/art/sticker/<name>.webp with transparency.
@@ -88,6 +90,11 @@ def keep_main_shape(im: Image.Image) -> Image.Image:
 
 
 def main():
+    over = 0.0
+    if "--overlap" in sys.argv:
+        i = sys.argv.index("--overlap")
+        over = float(sys.argv[i + 1])
+        del sys.argv[i:i + 2]
     src, cols, rows, names = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4].split(",")
     out = Path(sys.argv[5] if len(sys.argv) > 5 else "public/art/sticker")
     out.mkdir(parents=True, exist_ok=True)
@@ -98,7 +105,7 @@ def main():
         if not name:
             continue
         c, r = k % cols, k // cols
-        cell = sheet.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch)))
+        cell = sheet.crop((max(0, round((c - over) * cw)), max(0, round((r - over) * ch)), min(W, round((c + 1 + over) * cw)), min(H, round((r + 1 + over) * ch))))
         cut = keep_main_shape(clear_background(cell))
         box = cut.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
         if not box:

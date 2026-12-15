@@ -45,7 +45,7 @@ export interface Card {
   /** cards in the same group make good wrong answers for each other */
   group?: string;
   /** the thing this card is about, for placing it in a story scene */
-  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number };
+  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number; /** the question in the find game, when it is not "find the <name>" */ find?: string };
 }
 
 /** where a thing belongs in a scene */
@@ -58,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher';
 
 export interface Actor {
   id: string;
@@ -75,7 +75,7 @@ export interface Actor {
 export type Beat =
   /** walk (or glide) an actor to x; walk frames alternate while moving */
   | { do: 'move'; who: string; to: number; secs?: number; walk?: [string, string]; end?: string; together?: boolean }
-  | { do: 'pose'; who: string; art: string; flip?: boolean }
+  | { do: 'pose'; who: string; art: string; flip?: boolean; splash?: boolean }
   | { do: 'show'; who: string; from?: 'left' | 'right' | 'top' | 'pop'; motion?: MotionName }
   | { do: 'hide'; who: string }
   /** a speech bubble over an actor; sentences light up word by word */
@@ -104,6 +104,8 @@ export type Beat =
   /** animals parade past a camera frame; the child snaps when the named one is in the frame */
   /** balloons float up, each carrying a thing; the host says a sentence, the child pops the one it is about */
   | { do: 'pop'; balloons: { id: string; art: string; balloon: string }[]; target: string; s: Sentence; card: string; again: string }
+  /** a colourless thing and paint pots; the host says its colour (answer), or the child chooses freely (no answer) */
+  | { do: 'paint'; who: string; base: string; prompt?: string; answer?: string; colours: { name: string; art: string; done: string; s: Sentence }[]; card: string; again: string }
   | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
@@ -129,7 +131,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint';
 
 export interface Day {
   id: string;
@@ -150,6 +152,8 @@ export interface Day {
   sort?: { prompt: string; options: { label: string; art: string; value: string }[] };
   chant: Sentence[];
   cards: Card[];
+  /** the painting game: its colours, the colourless picture of a thing, and the sentence for a painted thing */
+  paint?: { colours: { name: string; art: string }[]; base: (thing: string) => string; say: (thing: string, colour: string) => Sentence };
   /** review days: the cards of earlier days, one list per day, for the balloon game */
   review?: Card[][];
   /** for grown-ups: what to practise at home */

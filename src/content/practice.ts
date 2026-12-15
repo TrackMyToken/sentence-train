@@ -36,6 +36,9 @@ export const MUM = {
   snap: (n: string) => `Take a photo of the ${n}!`,
   wait: 'Wait for it!',
   pop: 'Listen! Pop the right balloon!',
+  paint: 'Listen, then paint it!',
+  paintFree: 'Now you choose! Paint it any colour!',
+  oops: 'Oops! Listen again!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
   judge: 'Is Leo right?',
@@ -58,6 +61,7 @@ export const HOOT = {
   sort: 'Big or small?',
   snap: 'Photo time!',
   pop: 'Balloons! Pop, pop, pop!',
+  paint: 'Splash! Let’s paint!',
 };
 
 const fixLine = (c: Card) => (c.thing!.value ? MUM.fixSay(c.thing!.value) : MUM.fix(c.thing!.name));
@@ -101,10 +105,12 @@ export function findEpisode(day: Day, world: World, rounds = 3): SceneStory {
   const pool = draw(placed(day.cards));
   const beats: Beat[] = [caption(HOOT.find)];
   for (let r = 0; r < rounds; r++) {
-    const three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
+    let three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
+    // "find something red": only one of the three may be red
+    if (three[0].thing!.find) { const a = three[0]; const seen = new Set<string | undefined>(); three = [a, ...shuffle(pool)].filter((c) => !seen.has(c.thing!.value) && seen.add(c.thing!.value)).slice(0, 3); }
     const target = three[rnd(3)];
     beats.push({ do: 'clear' }, ...addAll(place(world, three)), { do: 'wait', ms: 300 });
-    beats.push({ do: 'find', who: hostOf(world).id, voice: hostOf(world).voice, prompt: MUM.find(target.thing!.name), target: target.thing!.name, s: target.s, card: target.id });
+    beats.push({ do: 'find', who: hostOf(world).id, voice: hostOf(world).voice, prompt: target.thing!.find ?? MUM.find(target.thing!.name), target: target.thing!.name, s: target.s, card: target.id });
   }
   return scene(world, 'Find it', beats);
 }
@@ -129,7 +135,8 @@ export function judgeEpisode(day: Day, world: World, rounds = 3): SceneStory {
     const silly = i === 0 ? true : i === 1 ? false : Math.random() < 0.5;
     // many animals share "It is big.", so the silly one must be a different sentence
     const other = shuffle(all.filter((x) => x.s.id !== c.s.id && x.group === c.group))[0];
-    const said: Sentence = silly ? other.s : c.s;
+    // colours: "The ball is blue." for a red ball; otherwise another card's sentence
+    const said: Sentence = !silly ? c.s : day.paint ? day.paint.say(c.thing!.name, other.thing!.value === c.thing!.value ? day.paint.colours.find((x) => x.name !== c.thing!.value)!.name : other.thing!.value!) : other.s;
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 300 });
     beats.push({ do: 'judge', who: kidOf(world).id, voice: kidOf(world).voice, said, truth: c.s, card: c.id, judge: MUM.judge, fix: fixLine(c), right: MUM.right, again: MUM.again });
   });
@@ -249,6 +256,26 @@ export function popEpisode(day: Day, world: World): SceneStory {
   return scene(world, 'Balloon pop', beats);
 }
 
+/** NEW GAME - paint it: a colourless thing; the child paints it the colour they hear, then chooses colours freely */
+export function paintEpisode(day: Day, world: World, rounds = 3, free = 2): SceneStory {
+  const P = day.paint!;
+  const H = hostOf(world);
+  const pool = draw(placed(day.cards));
+  const beats: Beat[] = [caption(HOOT.paint), { do: 'say', who: H.id, voice: H.voice, text: MUM.paint }];
+  pool.slice(0, rounds + free).forEach((c, i) => {
+    const n = c.thing!.name;
+    const listen = i < rounds;
+    const colours = P.colours.map((x) => ({ ...x, done: `${P.base(n)}-${x.name}`, s: P.say(n, x.name) }));
+    const right = colours.find((x) => x.name === c.thing!.value)!;
+    // listening rounds show four pots, free rounds show them all
+    const shown = listen ? shuffle([right, ...shuffle(colours.filter((x) => x !== right)).slice(0, 3)]) : colours;
+    beats.push({ do: 'clear' }, { do: 'add', actor: { id: n, art: P.base(n), x: 50, y: 96, size: 29, z: 3 }, from: 'pop' });
+    if (i === rounds) beats.push({ do: 'say', who: H.id, voice: H.voice, text: MUM.paintFree });
+    beats.push({ do: 'paint', who: n, base: P.base(n), answer: listen ? c.thing!.value : undefined, colours: shown, card: c.id, again: MUM.oops });
+  });
+  return scene(world, 'Paint it', beats);
+}
+
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
@@ -260,6 +287,13 @@ export function practiceLines(day: Day): [string, Voice][] {
   if (day.flow?.includes('pop')) {
     out.push([MUM.pop, H]);
     for (const c of placed((day.review ?? [day.cards]).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);
+  }
+  if (day.paint) {
+    [MUM.paint, MUM.paintFree, MUM.oops].forEach((t) => out.push([t, H]));
+    for (const c of placed(day.cards)) {
+      out.push([sentence(c.s), H], [c.thing!.find!, H]);
+      for (const x of day.paint.colours) out.push([sentence(day.paint.say(c.thing!.name, x.name)), K]);
+    }
   }
   if (day.sort) out.push([day.sort.prompt, H]);
   for (const c of placed(day.cards)) {
