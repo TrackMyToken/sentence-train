@@ -4,8 +4,8 @@ import { say, sayName, stop } from '../engine/audio';
 import { getProgress, markPlayedToday, update, useProgress } from '../engine/store';
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
-import type { Card, Day, SceneStory } from '../content/types';
-import { buildEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, talkEpisode } from '../content/practice';
+import type { Card, Day, Episode, SceneStory } from '../content/types';
+import { buildEpisode, catchEpisode, chantEpisode, echoEpisode, findEpisode, judgeEpisode, mysteryEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
@@ -25,7 +25,7 @@ type Step =
   | { k: 'scene'; story: SceneStory; label: string; caption: string; extra?: boolean }
   | { k: 'reward' };
 
-const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => x.id !== c.id && x.group === c.group)).slice(0, n);
+const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => x.s.id !== c.s.id && x.group === c.group)).slice(0, n);
 
 /** today's lesson: a fixed teaching arc with games drawn fresh each time */
 function plan(day: Day): Step[] {
@@ -42,16 +42,20 @@ function plan(day: Day): Step[] {
     // the whole lesson happens in the day's place, with Leo and Mum
     const w = day.world;
     const sc = (story: SceneStory, label: string, caption: string): Step => ({ k: 'scene', story, label, caption });
-    steps.push(
-      { k: 'story' },
-      sc(echoEpisode(cards.slice(0, 3), w), 'echo', 'Say it with Leo!'),
-      sc(chantEpisode(day, w), 'chant', 'Clap and chant!'),
-      sc(findEpisode(day, w), 'find', 'Find it in the park!'),
-      sc(buildEpisode(day, w), 'build', 'Help Leo say it!'),
-      sc(judgeEpisode(day, w), 'judge', 'Is Leo right?'),
-      sc(talkEpisode(day, w), 'talk', 'Your turn to talk!'),
-      { k: 'reward' },
-    );
+    const make: Record<Episode, () => Step> = {
+      echo: () => sc(echoEpisode(cards.slice(0, 3), w), 'echo', 'Say it with Leo!'),
+      chant: () => sc(chantEpisode(day, w), 'chant', 'Clap and chant!'),
+      find: () => sc(findEpisode(day, w), 'find', 'Find it!'),
+      build: () => sc(buildEpisode(day, w), 'build', 'Help Leo say it!'),
+      judge: () => sc(judgeEpisode(day, w), 'judge', 'Is Leo right?'),
+      talk: () => sc(talkEpisode(day, w), 'talk', 'Your turn to talk!'),
+      mystery: () => sc(mysteryEpisode(day, w), 'mystery', 'What is in the box?'),
+      catch: () => sc(catchEpisode(day, w), 'catch', 'Catch it!'),
+      sort: () => sc(sortEpisode(day, w), 'sort', day.sort?.prompt ?? 'Which one?'),
+      snap: () => sc(snapEpisode(day, w), 'snap', 'Photo time!'),
+    };
+    const flow: Episode[] = day.flow ?? ['echo', 'chant', 'find', 'build', 'judge', 'talk'];
+    steps.push({ k: 'story' }, ...flow.map((e) => make[e]()), { k: 'reward' });
     return steps;
   }
   steps.push({ k: 'story' }, { k: 'echo', cards: cards.slice(0, 3) }, { k: 'chant' });
@@ -70,9 +74,12 @@ function plan(day: Day): Step[] {
   return steps;
 }
 
-export function SessionScreen({ day, onExit }: { day: Day; onExit: () => void }) {
+export function SessionScreen({ day, only, onExit }: { day: Day; only?: string; onExit: () => void }) {
   const progress = useProgress();
-  const [steps, setSteps] = useState(() => plan(day));
+  const [steps, setSteps] = useState(() => {
+    const all = plan(day);
+    return only ? all.filter((s) => s.k === only || s.k === 'reward' || (s.k === 'scene' && s.label === only)) : all;
+  });
   const [at, setAt] = useState(0);
   const [bubble, setBubble] = useState<{ text: string; mood: Mood }>({ text: '', mood: 'talk' });
   const [talking, setTalking] = useState(false);
@@ -149,7 +156,7 @@ export function SessionScreen({ day, onExit }: { day: Day; onExit: () => void })
       <div className="screen session">
         <header className="bar">
           <button className="round" aria-label="Back to the map" onClick={() => { stop(); onExit(); }}>✕</button>
-          <div className="progress"><motion.i animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
+          <div className="progress"><motion.i initial={false} animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
           <span className="daytag">Day {day.n}</span>
         </header>
         <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} onOwl={() => bubble.text && talk(bubble.text, bubble.mood)} />

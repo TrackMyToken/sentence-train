@@ -9,6 +9,7 @@ const BASE = import.meta.env.BASE_URL;
 /** Until a picture is drawn in ChatGPT, a placeholder emoji keeps development moving. */
 const PLACEHOLDER: Record<string, string> = {
   'icon/star': '⭐',
+  'icon/this': '👉',
 };
 const personal: Record<string, string> = {}; // art keys replaced on this device (child's own character pictures)
 /** pictures a grown-up may replace on the device with their own child's cartoon */
@@ -39,6 +40,7 @@ const MOTIONS: Record<MotionName, { animate: TargetAndTransition; transition: Tr
   swim: { animate: { x: ['-18%', '18%'], rotate: [4, -4] }, transition: loop(2.2) },
   drive: { animate: { x: ['-22%', '22%'], y: ['0%', '-2%'] }, transition: loop(2.4) },
   pop: { animate: { scale: [1, 1.07] }, transition: loop(0.7) },
+  fly: { animate: { x: ['-60%', '60%'], y: ['0%', '-12%'] }, transition: loop(2.6) },
 };
 
 export function LayerView({ l }: { l: Layer }) {

@@ -1,6 +1,6 @@
 import { an } from './build';
 import { L } from './lines';
-import type { Actor, Beat, Card, Day, Home, SceneStory, Sentence, Voice, World } from './types';
+import type { Actor, Beat, Card, Cast, Day, Home, SceneStory, Sentence, Voice, World } from './types';
 
 /*
  * Practice inside the story world. Each episode is a little scene in the day's place
@@ -8,8 +8,14 @@ import type { Actor, Beat, Card, Day, Home, SceneStory, Sentence, Voice, World }
  * and the child taps, builds, judges and speaks.
  */
 
+export const LEO_MUM: Cast = {
+  host: { id: 'mum', voice: 'mum', talk: 'people/mum-talk', stand: 'people/mum-stand' },
+  kid: { id: 'leo', voice: 'kid', point: 'people/leo-point', stand: 'people/leo-stand', jump: 'people/leo-jump' },
+};
+
 export const PARK: World = {
   bg: 'bg/park',
+  cast: LEO_MUM,
   people: [
     { id: 'mum', art: 'people/mum-stand', x: 11, y: 95, size: 31, z: 4 },
     { id: 'leo', art: 'people/leo-stand', x: 30, y: 95, size: 24, z: 5 },
@@ -22,27 +28,37 @@ export const PARK: World = {
   },
 };
 
-/** everything Mum says during practice (shared with scripts/voice.ts) */
+/** everything the host (Mum, Grandpa…) says during practice (shared with scripts/voice.ts) */
 export const MUM = {
+  box: 'What is in the box?',
+  whatIs: 'What is it, Leo?',
+  catch: (n: string) => `Catch the ${n}!`,
+  snap: (n: string) => `Take a photo of the ${n}!`,
+  wait: 'Wait for it!',
   find: (n: string) => `Can you find the ${n}?`,
   help: 'Help Leo say it!',
   judge: 'Is Leo right?',
   right: 'Yes! Leo is right!',
   fix: (n: string) => `Silly Leo! It is ${an(n)} ${n}.`,
+  fixSay: (v: string) => `Silly Leo! It is ${v}.`,
   again: 'Look again!',
   echo: 'Say it with Leo!',
-  ask: 'What do you see?',
   clap: 'Clap with us!',
 };
 /** Hoot's captions at the start of each episode */
 export const HOOT = {
-  find: 'Find it in the park!',
+  find: 'Can you find it?',
   build: 'Leo needs help!',
   judge: 'Listen to Leo!',
   echo: 'Say it with Leo!',
   talk: 'Your turn to talk!',
+  box: 'A present! What is inside?',
+  catch: 'Catch the toys!',
+  sort: 'Big or small?',
+  snap: 'Photo time!',
 };
 
+const fixLine = (c: Card) => (c.thing!.value ? MUM.fixSay(c.thing!.value) : MUM.fix(c.thing!.name));
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
@@ -50,20 +66,22 @@ const placed = (cards: Card[]) => cards.filter((c) => c.thing);
 
 /** put each card's thing on a free spot where it lives (fall back to grass, then the path) */
 function place(world: World, cards: Card[]): Actor[] {
-  const free: Record<Home, World['spots'][Home]> = {
-    pond: [...world.spots.pond], sky: [...world.spots.sky], path: [...world.spots.path], grass: [...world.spots.grass],
-  };
+  const free: Record<Home, World['spots'][Home]> = Object.fromEntries(Object.entries(world.spots).map(([k, v]) => [k, [...v]]));
   return cards.map((c) => {
     const t = c.thing!;
-    const order: Home[] = [t.home, 'grass', 'path', 'sky'];
+    const order: Home[] = [t.home, ...Object.keys(free)];
     const home = order.find((h) => free[h].length)!;
     const spot = free[home].splice(rnd(free[home].length), 1)[0];
-    return { id: t.name, art: t.art, x: spot.x, y: spot.y, size: spot.size, motion: spot.motion ?? t.motion, z: 3 };
+    // side by side, big ones shrink a little and stand behind, so none hides another
+    const size = Math.min(t.size ?? spot.size, cards.length > 1 ? 24 : 99);
+    return { id: t.name, art: t.art, x: size > 24 ? 50 : spot.x, y: spot.y, size, motion: spot.motion ?? t.motion, z: size > 18 && cards.length > 1 ? 2 : 3 };
   });
 }
 
 const fresh = (world: World): Actor[] => world.people.map((p) => ({ ...p }));
-const scene = (world: World, title: string, beats: Beat[]): SceneStory => ({ title, bg: world.bg, actors: fresh(world), beats });
+const scene = (world: World, title: string, beats: Beat[]): SceneStory => ({ title, bg: world.bg, cast: world.cast, actors: fresh(world), beats });
+const hostOf = (w: World) => w.cast.host;
+const kidOf = (w: World) => w.cast.kid;
 const caption = (text: string): Beat => ({ do: 'say', who: 'hoot', voice: 'hoot', text });
 const addAll = (actors: Actor[]): Beat[] => actors.map((actor) => ({ do: 'add', actor, from: actor.motion === 'float' ? 'top' : 'pop' }) as Beat);
 
@@ -75,7 +93,7 @@ export function findEpisode(day: Day, world: World, rounds = 3): SceneStory {
     const three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
     const target = three[rnd(3)];
     beats.push({ do: 'clear' }, ...addAll(place(world, three)), { do: 'wait', ms: 300 });
-    beats.push({ do: 'find', who: 'mum', voice: 'mum', prompt: MUM.find(target.thing!.name), target: target.thing!.name, s: target.s, card: target.id });
+    beats.push({ do: 'find', who: hostOf(world).id, voice: hostOf(world).voice, prompt: MUM.find(target.thing!.name), target: target.thing!.name, s: target.s, card: target.id });
   }
   return scene(world, 'Find it', beats);
 }
@@ -85,7 +103,7 @@ export function buildEpisode(day: Day, world: World, rounds = 3): SceneStory {
   const pool = shuffle(placed(day.cards)).slice(0, rounds);
   const beats: Beat[] = [caption(HOOT.build)];
   for (const c of pool) {
-    beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'say', who: 'mum', voice: 'mum', text: MUM.help }, { do: 'build', who: 'leo', voice: 'kid', s: c.s, card: c.id });
+    beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'say', who: hostOf(world).id, voice: hostOf(world).voice, text: MUM.help }, { do: 'build', who: kidOf(world).id, voice: kidOf(world).voice, s: c.s, card: c.id });
   }
   return scene(world, 'Help Leo', beats);
 }
@@ -98,18 +116,19 @@ export function judgeEpisode(day: Day, world: World, rounds = 3): SceneStory {
   pool.forEach((c, i) => {
     // at least one true and one silly in every set of three
     const silly = i === 0 ? true : i === 1 ? false : Math.random() < 0.5;
-    const other = shuffle(all.filter((x) => x.id !== c.id))[0];
+    // many animals share "It is big.", so the silly one must be a different sentence
+    const other = shuffle(all.filter((x) => x.s.id !== c.s.id))[0];
     const said: Sentence = silly ? other.s : c.s;
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 300 });
-    beats.push({ do: 'judge', who: 'leo', voice: 'kid', said, truth: c.s, card: c.id, judge: MUM.judge, fix: MUM.fix(c.thing!.name), right: MUM.right, again: MUM.again });
+    beats.push({ do: 'judge', who: kidOf(world).id, voice: kidOf(world).voice, said, truth: c.s, card: c.id, judge: MUM.judge, fix: fixLine(c), right: MUM.right, again: MUM.again });
   });
   return scene(world, 'Is Leo right?', beats);
 }
 
 /** Leo says it, the child says it, then both together */
 export function echoEpisode(cards: Card[], world: World): SceneStory {
-  const beats: Beat[] = [{ do: 'say', who: 'mum', voice: 'mum', text: MUM.echo }];
-  for (const c of placed(cards)) beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'echo', who: 'leo', voice: 'kid', s: c.s });
+  const beats: Beat[] = [{ do: 'say', who: hostOf(world).id, voice: hostOf(world).voice, text: MUM.echo }];
+  for (const c of placed(cards)) beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'echo', who: kidOf(world).id, voice: kidOf(world).voice, s: c.s });
   return scene(world, 'Say it with Leo', beats);
 }
 
@@ -121,7 +140,7 @@ export function chantEpisode(day: Day, world: World): SceneStory {
     if (pass) beats.push(caption(L.chantAgain));
     beats.push({ do: 'clap', n: 4, gap });
     for (const c of cards) {
-      beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'say', who: 'leo', voice: 'kid', s: c.s }, { do: 'clap', n: 2, gap });
+      beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'say', who: kidOf(world).id, voice: kidOf(world).voice, s: c.s }, { do: 'clap', n: 2, gap });
     }
   });
   return scene(world, 'Chant', beats);
@@ -133,9 +152,73 @@ export function talkEpisode(day: Day, world: World, rounds = 4): SceneStory {
   const beats: Beat[] = [caption(HOOT.talk)];
   for (const c of pool) {
     beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 400 });
-    beats.push({ do: 'ask', voice: 'mum', look: 'mum', text: MUM.ask, s: c.s, card: c.id });
+    beats.push({ do: 'ask', voice: hostOf(world).voice, look: hostOf(world).id, text: c.ask, s: c.s, card: c.id });
   }
   return scene(world, 'Your turn', beats);
+}
+
+/** NEW GAME - mystery box: a gift wobbles; the child taps it; a thing pops out and gets named */
+export function mysteryEpisode(day: Day, world: World, rounds = 3): SceneStory {
+  const pool = shuffle(placed(day.cards)).slice(0, rounds);
+  const H = hostOf(world), K = kidOf(world);
+  const spot = world.spots.box?.[0] ?? { x: 64, y: 92, size: 22 };
+  const beats: Beat[] = [caption(HOOT.box)];
+  pool.forEach((c, i) => {
+    const box: Actor = { id: 'giftbox', art: 'sticker/gift-closed', x: spot.x, y: spot.y, size: spot.size, z: 3 };
+    const thing: Actor = { id: c.thing!.name, art: c.thing!.art, x: spot.x, y: spot.y - 18, size: spot.size * 0.85, motion: 'bob', z: 4 };
+    beats.push({ do: 'clear' }, { do: 'add', actor: box, from: 'top' }, { do: 'say', who: H.id, voice: H.voice, text: MUM.box });
+    beats.push({ do: 'mystery', box: 'giftbox', openArt: 'sticker/gift-open', thing });
+    // the kid character answers the first ones, then it is the child's turn
+    if (i < rounds - 1) beats.push({ do: 'pose', who: H.id, art: H.talk }, { do: 'say', who: H.id, voice: H.voice, text: MUM.whatIs }, { do: 'pose', who: K.id, art: K.point }, { do: 'say', who: K.id, voice: K.voice, s: c.s }, { do: 'pose', who: K.id, art: K.stand }, { do: 'pose', who: H.id, art: H.stand });
+    else beats.push({ do: 'ask', voice: H.voice, look: H.id, text: c.ask, s: c.s, card: c.id });
+  });
+  return scene(world, 'Mystery box', beats);
+}
+
+/** NEW GAME - catch it: things fly back and forth; the child catches the one that is named */
+export function catchEpisode(day: Day, world: World, rounds = 3): SceneStory {
+  const pool = shuffle(placed(day.cards));
+  const H = hostOf(world);
+  const lanes = world.spots.air ?? [{ x: 50, y: 40, size: 15 }, { x: 50, y: 62, size: 15 }, { x: 50, y: 84, size: 15 }];
+  const beats: Beat[] = [caption(HOOT.catch)];
+  for (let r = 0; r < rounds; r++) {
+    const three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
+    const target = three[rnd(3)];
+    beats.push({ do: 'clear' });
+    three.forEach((c, k) => beats.push({ do: 'add', actor: { id: c.thing!.name, art: c.thing!.art, x: lanes[k % lanes.length].x, y: lanes[k % lanes.length].y, size: lanes[k % lanes.length].size + (k % 2), motion: 'fly', z: 6 }, from: 'right' }));
+    beats.push({ do: 'find', who: H.id, voice: H.voice, prompt: MUM.catch(target.thing!.name), target: target.thing!.name, s: target.s, card: target.id });
+  }
+  return scene(world, 'Catch it', beats);
+}
+
+/** NEW GAME - sort: one thing arrives; the child picks one of two answers (big / small…) */
+export function sortEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const all = placed(day.cards).filter((c) => c.thing!.value);
+  // alternate the answers so it is never always the same button
+  const byVal = (v: string) => shuffle(all.filter((c) => c.thing!.value === v));
+  const vals = day.sort!.options.map((o) => o.value);
+  const pool: Card[] = [];
+  const lists = vals.map(byVal);
+  for (let i = 0; pool.length < rounds && i < 20; i++) { const l = lists[(i + rnd(2)) % lists.length]; const c = l.pop(); if (c) pool.push(c); }
+  const beats: Beat[] = [caption(HOOT.sort)];
+  for (const c of pool) {
+    beats.push({ do: 'clear' }, { do: 'add', actor: { id: c.thing!.name, art: c.thing!.art, x: 58, y: 96, size: c.thing!.size ?? 18, motion: 'bob', z: 3 }, from: 'right' }, { do: 'wait', ms: 300 });
+    beats.push({ do: 'sort', prompt: day.sort!.prompt, options: day.sort!.options, answer: c.thing!.value!, s: c.s, card: c.id, again: MUM.again });
+  }
+  return scene(world, 'Big or small', beats);
+}
+
+/** NEW GAME - photo snap: animals walk past a camera frame; snap the one that is named */
+export function snapEpisode(day: Day, world: World, rounds = 2): SceneStory {
+  const pool = shuffle(placed(day.cards));
+  const beats: Beat[] = [caption(HOOT.snap)];
+  for (let r = 0; r < rounds; r++) {
+    const three = [pool[(r * 3) % pool.length], pool[(r * 3 + 1) % pool.length], pool[(r * 3 + 2) % pool.length]];
+    const target = three[1 + rnd(2)]; // never the first in the parade, so the child has to wait and listen
+    const parade: Actor[] = three.map((c) => ({ id: c.thing!.name, art: c.thing!.art, x: 118, y: 97, size: c.thing!.size ?? 18, z: 3, hidden: true }));
+    beats.push({ do: 'clear' }, { do: 'snap', prompt: MUM.snap(target.thing!.name), parade, target: target.thing!.name, s: target.s, card: target.id, again: MUM.wait });
+  }
+  return scene(world, 'Photo snap', beats);
 }
 
 const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
@@ -143,10 +226,13 @@ const sentence = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
 /** every line practice can say, with its voice, so they can all be recorded ahead of time */
 export function practiceLines(day: Day): [string, Voice][] {
   const out: [string, Voice][] = [];
+  const H = day.world!.cast.host.voice, K = day.world!.cast.kid.voice;
   Object.values(HOOT).forEach((t) => out.push([t, 'hoot']));
-  [MUM.help, MUM.judge, MUM.right, MUM.again, MUM.echo, MUM.ask, MUM.clap].forEach((t) => out.push([t, 'mum']));
+  [MUM.help, MUM.judge, MUM.right, MUM.again, MUM.echo, MUM.clap, MUM.box, MUM.whatIs, MUM.wait].forEach((t) => out.push([t, H]));
+  if (day.sort) out.push([day.sort.prompt, H]);
   for (const c of placed(day.cards)) {
-    out.push([MUM.find(c.thing!.name), 'mum'], [MUM.fix(c.thing!.name), 'mum'], [sentence(c.s), 'kid'], [c.thing!.name, 'hoot']);
+    const n = c.thing!.name;
+    out.push([MUM.find(n), H], [fixLine(c), H], [c.ask, H], [MUM.catch(n), H], [MUM.snap(n), H], [sentence(c.s), K], [n, 'hoot']);
   }
   return out;
 }

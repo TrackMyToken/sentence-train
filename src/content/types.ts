@@ -14,7 +14,7 @@ export interface Sentence {
   end: '.' | '?' | '!';
 }
 
-export type MotionName = 'bob' | 'bounce' | 'wiggle' | 'float' | 'swim' | 'drive' | 'pop' | 'none';
+export type MotionName = 'bob' | 'bounce' | 'wiggle' | 'float' | 'swim' | 'drive' | 'pop' | 'fly' | 'none';
 
 export interface Layer {
   art: string; // art key
@@ -45,11 +45,12 @@ export interface Card {
   /** cards in the same group make good wrong answers for each other */
   group?: string;
   /** the thing this card is about, for placing it in a story scene */
-  thing?: { name: string; art: string; home: Home; motion?: MotionName };
+  thing?: { name: string; art: string; home: Home; motion?: MotionName; value?: string; size?: number };
 }
 
 /** where a thing belongs in a scene */
-export type Home = 'pond' | 'sky' | 'path' | 'grass';
+/** where a thing belongs in a world: each world names its own spots (pond, sky, floor, shelf…) */
+export type Home = string;
 
 export interface StoryPage {
   scene: Scene;
@@ -57,7 +58,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl';
 
 export interface Actor {
   id: string;
@@ -95,20 +96,38 @@ export type Beat =
   /** a character says it, the child repeats, then both together */
   | { do: 'echo'; who: string; voice: Voice; s: Sentence }
   /** clap along: everyone bounces */
-  | { do: 'clap'; n: number; gap: number };
+  | { do: 'clap'; n: number; gap: number }
+  /** a box wobbles; the child taps it, it opens and something pops out */
+  | { do: 'mystery'; box: string; openArt: string; thing: Actor }
+  /** two big choices (big / small, hot / cold…); then the kid character says the sentence */
+  | { do: 'sort'; prompt: string; options: { label: string; art: string; value: string }[]; answer: string; s: Sentence; card: string; again: string }
+  /** animals parade past a camera frame; the child snaps when the named one is in the frame */
+  | { do: 'snap'; prompt: string; parade: Actor[]; target: string; s: Sentence; card: string; again: string };
 
 export interface SceneStory {
   title: string;
   bg: string;
+  cast?: Cast;
   actors: Actor[];
   beats: Beat[];
+}
+
+/** who plays which part in a world's scenes */
+export interface Cast {
+  /** the grown-up who asks (Mum, Grandpa, a teacher) */
+  host: { id: string; voice: Voice; talk: string; stand: string };
+  /** the child character who answers (Leo, Mia) */
+  kid: { id: string; voice: Voice; point: string; stand: string; jump: string };
 }
 
 export interface World {
   bg: string;
   people: Actor[];
   spots: Record<Home, { x: number; y: number; size: number; motion?: MotionName }[]>;
+  cast: Cast;
 }
+
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap';
 
 export interface Day {
   id: string;
@@ -123,6 +142,10 @@ export interface Day {
   scene?: SceneStory;
   /** the place the day's practice happens in (bg, where Leo and Mum stand) */
   world?: World;
+  /** the order of in-world games for this day (each day mixes them differently) */
+  flow?: Episode[];
+  /** the sorting game's question and its two answers (card.thing.value says which) */
+  sort?: { prompt: string; options: { label: string; art: string; value: string }[] };
   chant: Sentence[];
   cards: Card[];
   /** for grown-ups: what to practise at home */

@@ -10,7 +10,9 @@ import { SessionScreen } from './screens/SessionScreen';
 type View = { v: 'home' } | { v: 'day'; id: string; t: number } | { v: 'stickers' } | { v: 'grown' };
 
 export default function App() {
-  const [view, setView] = useState<View>({ v: 'home' });
+  // while developing, ?day=d02&only=mystery opens one game straight away
+  const test = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+  const [view, setView] = useState<View>(() => (test?.get('day') ? { v: 'day', id: test.get('day')!, t: 0 } : { v: 'home' }));
 
   useEffect(() => {
     setMuted(getProgress().muted);
@@ -24,7 +26,7 @@ export default function App() {
 
   if (view.v === 'day') {
     const day = dayById(view.id);
-    if (day) return <SessionScreen key={`${view.id}-${view.t}`} day={day} onExit={() => setView({ v: 'home' })} />;
+    if (day) return <SessionScreen key={`${view.id}-${view.t}`} day={day} only={test?.get('only') ?? undefined} onExit={() => setView({ v: 'home' })} />;
   }
   if (view.v === 'stickers') return <Stickers onBack={() => setView({ v: 'home' })} />;
   if (view.v === 'grown') return <Grownups onBack={() => setView({ v: 'home' })} />;

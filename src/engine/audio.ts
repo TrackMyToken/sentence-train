@@ -37,10 +37,37 @@ export function unlockAudio() {
   }
 }
 
-export function stop() {
-  token++;
+/**
+ * The line being played. Anything that interrupts it must settle it (a paused clip never
+ * fires "ended"), or whoever awaits it would wait for ever and the lesson would freeze.
+ */
+let settleCurrent: ((finished: boolean) => void) | null = null;
+function begin(): number {
+  const prev = settleCurrent;
+  settleCurrent = null;
+  const my = ++token;
   player?.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  prev?.(false);
+  return my;
+}
+/** a promise that settles once: finished, interrupted, or given up on by the watchdog */
+function line() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let resolve!: (ok: boolean) => void;
+  const done = new Promise<boolean>((res) => { resolve = res; });
+  const finish = (ok: boolean) => {
+    clearTimeout(timer);
+    if (settleCurrent === finish) settleCurrent = null;
+    resolve(ok);
+  };
+  settleCurrent = finish;
+  const watch = (secs: number) => { clearTimeout(timer); timer = setTimeout(() => finish(true), secs * 1000); };
+  return { done, finish, watch };
+}
+
+export function stop() {
+  begin();
 }
 
 export type WordTick = (index: number) => void;
@@ -83,46 +110,60 @@ function fallbackSpeak(text: string, rate: number, words: string[], onWord: Word
   });
 }
 
-/** Play one line. Resolves true when it finished, false if something else interrupted it. */
 /** the key a clip is stored under: Hoot's lines by text, other voices prefixed with the voice */
 export const clipKey = (text: string, voice = 'hoot') => audioKey(voice === 'hoot' ? normalize(text) : `${voice}|${normalize(text)}`);
 
+/** Play one line. Resolves true when it finished, false if something else interrupted it. */
 export function say(text: string, opts: { words?: string[]; onWord?: WordTick; rate?: number; voice?: string } = {}): Promise<boolean> {
-  const my = ++token;
-  player?.pause();
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  if (muted || !player) return Promise.resolve(true);
+  const my = begin();
   const clean = normalize(text);
   const words = opts.words ?? clean.split(' ');
   const rate = opts.rate ?? 1;
-  return new Promise((res) => {
-    const src = `${BASE}audio/${clipKey(clean, opts.voice)}.m4a`;
-    let started = false;
-    const fail = () => { if (!started && my === token) fallbackSpeak(clean, rate, words, opts.onWord, my).then(res); };
-    player.onerror = fail;
-    player.onloadedmetadata = () => {
-      if (my !== token) return;
-      started = true;
-      player.playbackRate = rate;
-      schedule(words, player.duration / rate, opts.onWord, my);
-    };
-    player.onended = () => res(my === token);
-    player.src = src;
-    player.play().catch(fail);
-  });
+  const { done, finish, watch } = line();
+  const reading = 0.8 + words.length * 0.35;
+  if (muted || !player) {
+    // sound off: still give the time to look at the words
+    schedule(words, reading, opts.onWord, my);
+    watch(reading);
+    return done;
+  }
+  let started = false;
+  let failed = false;
+  const fail = () => {
+    if (started || failed || my !== token) return;
+    failed = true;
+    watch(reading + 6);
+    fallbackSpeak(clean, rate, words, opts.onWord, my).then(finish);
+  };
+  player.onerror = fail;
+  player.onloadedmetadata = () => {
+    if (my !== token || started || failed) return;
+    started = true;
+    player.playbackRate = rate;
+    const secs = Number.isFinite(player.duration) ? player.duration / rate : reading;
+    schedule(words, secs, opts.onWord, my);
+    watch(secs + 2);
+  };
+  player.onended = () => { if (my === token) finish(true); };
+  player.src = `${BASE}audio/${clipKey(clean, opts.voice)}.m4a`;
+  watch(8);
+  player.play().catch(fail);
+  return done;
 }
 
 /** Play the grown-up's recording of the child's name (stored on the device) */
 export function sayName(): Promise<boolean> {
   if (!nameClip.url || !player || muted) return Promise.resolve(true);
-  const my = ++token;
-  return new Promise((res) => {
-    player.onerror = () => res(true);
-    player.onloadedmetadata = null;
-    player.onended = () => res(my === token);
-    player.src = nameClip.url!;
-    player.play().catch(() => res(true));
-  });
+  const my = begin();
+  const { done, finish, watch } = line();
+  const end = () => { if (my === token) finish(true); };
+  player.onerror = end;
+  player.onloadedmetadata = null;
+  player.onended = end;
+  player.src = nameClip.url;
+  watch(6);
+  player.play().catch(end);
+  return done;
 }
 
 export const isCurrent = (t: number) => t === token;

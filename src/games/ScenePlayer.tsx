@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { say, sfx, stop } from '../engine/audio';
 import { recordAnswer } from '../engine/store';
 import { PRAISE } from '../content/lines';
-import type { Actor, Beat, SceneStory, Sentence } from '../content/types';
+import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
 import { Big, Pic, WordCard, Words, pick, shuffle, wait } from '../ui/kit';
 
 interface ActorState extends Actor {
@@ -27,22 +27,35 @@ type Panel =
   | { k: 'build'; b: Extract<Beat, { do: 'build' }> }
   | { k: 'judge'; b: Extract<Beat, { do: 'judge' }> }
   | { k: 'echo' }
+  | { k: 'mystery'; box: string }
+  | { k: 'sort'; b: Extract<Beat, { do: 'sort' }> }
+  | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
   | { k: 'ask'; b: Extract<Beat, { do: 'ask' }> };
 
 const sentenceText = (s: Sentence) => s.words.map((w) => w.t).join(' ') + s.end;
-const PEOPLE = ['leo', 'mum'];
+/** people are never tappable and stay when the scene is cleared */
+const isPerson = (a?: Actor) => !!a && a.art.startsWith('people/');
+const DEFAULT_CAST: Cast = {
+  host: { id: 'mum', voice: 'mum', talk: 'people/mum-talk', stand: 'people/mum-stand' },
+  kid: { id: 'leo', voice: 'kid', point: 'people/leo-point', stand: 'people/leo-stand', jump: 'people/leo-jump' },
+};
 
 /**
  * Plays a story scene: characters walk in, things appear, people talk in speech bubbles,
  * and practice happens inside the picture (tap the thing, help Leo say it, is Leo right?).
  */
 export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneStory; onDone: () => void; practice?: boolean; onMiss?: (card: string) => void }) {
+  const cast = story.cast || DEFAULT_CAST;
+  const H = cast.host, K = cast.kid;
   const init = () => Object.fromEntries(story.actors.map((a) => [a.id, { ...a, secs: 0 }])) as Record<string, ActorState>;
   const [actors, setActors] = useState<Record<string, ActorState>>(init);
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [run, setRun] = useState(0);
   const [clapping, setClapping] = useState(false);
+  const [flash, setFlash] = useState(0);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const snapRef = useRef<() => void>(() => {});
   const resolver = useRef<(v?: unknown) => void>(() => {});
   const tapRef = useRef<(id: string) => void>(() => {});
   const ref = useRef(actors);
@@ -56,12 +69,13 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
     /** say a line in someone's bubble; sentences light up word by word */
     const speak = async (who: string, voice: string, line: { s?: Sentence; text?: string }) => {
       setBubble({ who, s: line.s, text: line.text, lit: -1 });
-      const ok = await say(line.s ? sentenceText(line.s) : line.text || '', {
+      await say(line.s ? sentenceText(line.s) : line.text || '', {
         voice,
         words: line.s ? line.s.words.map((w) => w.t) : undefined,
         onWord: line.s ? (i) => setBubble((bb) => (bb ? { ...bb, lit: i } : bb)) : undefined,
       });
-      return ok && live;
+      // a tap on Hoot may cut a line short; the story carries on and only stops when left
+      return live;
     };
     (async () => {
       for (const b of story.beats) {
@@ -101,7 +115,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             await wait(450);
             break;
           case 'clear':
-            setActors((as) => Object.fromEntries(Object.entries(as).filter(([id]) => [...PEOPLE, ...(b.keep || [])].includes(id))));
+            setActors((as) => Object.fromEntries(Object.entries(as).filter(([id, a]) => isPerson(a) || (b.keep || []).includes(id))));
             await wait(250);
             break;
           case 'wait':
@@ -132,21 +146,21 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           }
 
           case 'find': {
-            patch(b.who, { art: 'people/mum-talk' });
+            patch(b.who, { art: H.talk });
             if (!(await speak(b.who, b.voice, { text: b.prompt }))) return;
             let missed = false;
             tapRef.current = async (id) => {
-              if (PEOPLE.includes(id)) return;
+              if (isPerson(ref.current[id])) return;
               if (id === b.target) {
                 tapRef.current = () => {};
                 sfx.yay();
                 patch(id, { cheer: Date.now() });
                 setPanel(null);
                 await say(pick(PRAISE));
-                patch('leo', { art: 'people/leo-point' });
-                await speak('leo', 'kid', { s: b.s });
+                patch(K.id, { art: K.point });
+                await speak(K.id, K.voice, { s: b.s });
                 await wait(300);
-                patch('leo', { art: 'people/leo-stand' });
+                patch(K.id, { art: K.stand });
                 resolver.current();
               } else {
                 missed = true;
@@ -158,7 +172,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             };
             setPanel({ k: 'find', b });
             await until();
-            patch(b.who, { art: 'people/mum-stand' });
+            patch(b.who, { art: H.stand });
             setBubble(null);
             recordAnswer(b.card, !missed);
             if (missed) onMiss?.(b.card);
@@ -170,9 +184,9 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             setPanel({ k: 'build', b });
             const missed = (await until()) as boolean;
             setPanel(null);
-            patch('leo', { art: 'people/leo-point' });
+            patch(K.id, { art: K.point });
             if (!(await speak(b.who, b.voice, { s: b.s }))) return;
-            patch('leo', { art: 'people/leo-stand' });
+            patch(K.id, { art: K.stand });
             setBubble(null);
             recordAnswer(b.card, !missed);
             if (missed) onMiss?.(b.card);
@@ -180,36 +194,123 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           }
 
           case 'judge': {
-            patch('leo', { art: 'people/leo-point' });
+            patch(K.id, { art: K.point });
             if (!(await speak(b.who, b.voice, { s: b.said }))) return;
-            await speak('mum', 'mum', { text: b.judge });
+            await speak(H.id, H.voice, { text: b.judge });
             setBubble({ who: b.who, s: b.said, lit: -1 });
             setPanel({ k: 'judge', b });
             const missed = (await until()) as boolean;
             setPanel(null);
             const isTrue = b.said.id === b.truth.id;
-            patch('mum', { art: 'people/mum-talk' });
-            await speak('mum', 'mum', { text: isTrue ? b.right : b.fix });
-            patch('mum', { art: 'people/mum-stand' });
-            if (!isTrue) { patch('leo', { art: 'people/leo-jump' }); await speak(b.who, b.voice, { s: b.truth }); }
-            patch('leo', { art: 'people/leo-stand' });
+            patch(H.id, { art: H.talk });
+            await speak(H.id, H.voice, { text: isTrue ? b.right : b.fix });
+            patch(H.id, { art: H.stand });
+            if (!isTrue) { patch(K.id, { art: K.jump }); await speak(b.who, b.voice, { s: b.truth }); }
+            patch(K.id, { art: K.stand });
             setBubble(null);
             recordAnswer(b.card, !missed);
             if (missed) onMiss?.(b.card);
             break;
           }
 
+          case 'mystery': {
+            // the box wobbles until the child taps it, then it opens and the thing jumps out
+            patch(b.box, { motion: 'wiggle' });
+            tapRef.current = (id) => { if (id === b.box) { tapRef.current = () => {}; resolver.current(); } };
+            setPanel({ k: 'mystery', box: b.box });
+            await until();
+            setPanel(null);
+            sfx.yay();
+            const box = ref.current[b.box];
+            patch(b.box, { art: b.openArt, motion: 'none', cheer: Date.now() });
+            setActors((as) => ({ ...as, [b.thing.id]: { ...b.thing, x: box?.x ?? b.thing.x, secs: 0, enter: 'pop', hidden: false, cheer: Date.now() } }));
+            await wait(900);
+            break;
+          }
+          case 'sort': {
+            if (!(await speak(H.id, H.voice, { text: b.prompt }))) return;
+            setBubble(null);
+            setPanel({ k: 'sort', b });
+            const missed = (await until()) as boolean;
+            setPanel(null);
+            patch(K.id, { art: K.point });
+            if (!(await speak(K.id, K.voice, { s: b.s }))) return;
+            patch(K.id, { art: K.stand });
+            setBubble(null);
+            recordAnswer(b.card, !missed);
+            if (missed) onMiss?.(b.card);
+            break;
+          }
+
+          case 'snap': {
+            // one animal at a time walks in, stops in the camera frame, walks out; repeat until snapped
+            if (!(await speak(H.id, H.voice, { text: b.prompt }))) return;
+            setBubble(null);
+            let inFrame = '';
+            let missed = false;
+            let snapped = false;
+            snapRef.current = async () => {
+              if (snapped) return;
+              sfx.whoosh();
+              setFlash(Date.now());
+              if (inFrame === b.target) {
+                snapped = true;
+                sfx.yay();
+                patch(b.target, { cheer: Date.now() });
+                setPhoto(ref.current[b.target]?.art || null);
+                resolver.current();
+              } else {
+                missed = true;
+                sfx.oops();
+                if (inFrame) await say(inFrame);
+                await say(b.again, { voice: H.voice });
+              }
+            };
+            setPanel({ k: 'snap', b });
+            const parade = (async () => {
+              for (let lap = 0; lap < 6 && !snapped && live; lap++) {
+                for (const a of b.parade) {
+                  if (snapped || !live) break;
+                  setActors((as) => ({ ...as, [a.id]: { ...a, x: 118, secs: 0, hidden: false, flip: true } }));
+                  await wait(60);
+                  patch(a.id, { x: 50, secs: 1.3 });
+                  await wait(1300);
+                  inFrame = a.id;
+                  await wait(1700);
+                  inFrame = '';
+                  if (snapped) break;
+                  patch(a.id, { x: -20, secs: 1.3 });
+                  await wait(1300);
+                }
+              }
+              if (!snapped) resolver.current();
+            })();
+            await until();
+            snapped = true;
+            await parade.catch(() => {});
+            setPanel(null);
+            await wait(300);
+            patch(K.id, { art: K.jump });
+            if (!(await speak(K.id, K.voice, { s: b.s }))) return;
+            patch(K.id, { art: K.stand });
+            setBubble(null);
+            setPhoto(null);
+            recordAnswer(b.card, !missed);
+            if (missed) onMiss?.(b.card);
+            break;
+          }
+
           case 'echo': {
-            patch('leo', { art: 'people/leo-point' });
+            patch(K.id, { art: K.point });
             if (!(await speak(b.who, b.voice, { s: b.s }))) return;
             setBubble(null);
             setPanel({ k: 'echo' });
             await wait(3300);
             setPanel(null);
             if (!live) return;
-            patch('leo', { art: 'people/leo-jump' });
+            patch(K.id, { art: K.jump });
             if (!(await speak(b.who, b.voice, { s: b.s }))) return;
-            patch('leo', { art: 'people/leo-stand' });
+            patch(K.id, { art: K.stand });
             setBubble(null);
             break;
           }
@@ -226,7 +327,7 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
       <div className={`stage scene ${panel?.k === 'find' ? 'finding' : ''}`}>
         <Pic k={story.bg} className="bgpic" />
         {Object.values(actors).map((a) => (
-          <ActorView key={a.id} a={a} bounce={clapping} tappable={panel?.k === 'find' && !PEOPLE.includes(a.id)} onTap={() => tapRef.current(a.id)} />
+          <ActorView key={a.id} a={a} bounce={clapping} tappable={(panel?.k === 'find' && !isPerson(a)) || (panel?.k === 'mystery' && a.id === panel.box)} onTap={() => tapRef.current(a.id)} />
         ))}
         <AnimatePresence>
           {bubble && (
@@ -247,6 +348,13 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             </SpeechBubble>
           )}
         </AnimatePresence>
+        {panel?.k === 'snap' && <div className="viewfinder"><i /><i /><i /><i /></div>}
+        {flash > 0 && Date.now() - flash < 400 && <motion.div key={flash} className="flash" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 0.4 }} />}
+        {photo && (
+          <motion.div className="photo" initial={{ scale: 0.2, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }}>
+            <Pic k={photo} />
+          </motion.div>
+        )}
         {panel?.k === 'echo' && (
           <motion.div className="mic" initial={{ scale: 0 }} animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1 }}>🎤</motion.div>
         )}
@@ -254,14 +362,22 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
 
       {panel?.k === 'build' ? (
         <BuildPanel b={panel.b} onPlaced={(n) => setBubble((bb) => (bb ? { ...bb, placed: n } : bb))} onDone={(missed) => resolver.current(missed)} />
+      ) : panel?.k === 'sort' ? (
+        <SortPanel b={panel.b} host={H.voice} onDone={(missed) => resolver.current(missed)} />
+      ) : panel?.k === 'snap' ? (
+        <div className="ask">
+          <div className="askq">📸 {panel.b.prompt}</div>
+          <div className="actions"><Big onClick={() => snapRef.current()}>📸 SNAP!</Big></div>
+        </div>
       ) : panel?.k === 'judge' ? (
-        <JudgePanel b={panel.b} onDone={(missed) => resolver.current(missed)} />
+        <JudgePanel b={panel.b} host={H.voice} onDone={(missed) => resolver.current(missed)} />
       ) : panel?.k === 'ask' ? (
         <AskPanel beat={panel.b} onAnswered={() => resolver.current()} />
       ) : (
         <>
           <div className="sceneline">
             {panel?.k === 'find' ? <span className="hint big">👆 Tap it in the picture!</span>
+              : panel?.k === 'mystery' ? <span className="hint big">🎁 Tap the box!</span>
               : panel?.k === 'echo' ? <span className="hint big">🗣️ Your turn! Say it!</span>
               : bubble?.s ? <Words s={bubble.s} lit={bubble.lit} /> : <span className="hint">👀 Watch and listen</span>}
           </div>
@@ -282,7 +398,7 @@ function ActorView({ a, tappable, onTap, bounce }: { a: ActorState; tappable?: b
   const from = a.enter;
   const initial = from === 'left' ? { x: '-60vw', opacity: 1 } : from === 'right' ? { x: '60vw', opacity: 1 } : from === 'top' ? { y: '-40vh', opacity: 1 } : { scale: 0, opacity: 0 };
   if (a.hidden) return null;
-  const idle = bounce ? { y: ['0%', '-10%'] } : a.motion === 'bob' ? { y: ['0%', '-5%'] } : a.motion === 'wiggle' ? { rotate: [-5, 5] } : a.motion === 'float' ? { y: ['4%', '-8%'] } : a.motion === 'bounce' ? { y: ['0%', '-35%'] } : {};
+  const idle = bounce ? { y: ['0%', '-10%'] } : a.motion === 'fly' ? { x: ['-170%', '170%'], y: ['0%', '-25%', '0%'] } : a.motion === 'bob' ? { y: ['0%', '-5%'] } : a.motion === 'wiggle' ? { rotate: [-5, 5] } : a.motion === 'float' ? { y: ['4%', '-8%'] } : a.motion === 'bounce' ? { y: ['0%', '-35%'] } : {};
   return (
     <motion.div
       className={`actor ${tappable ? 'tap' : ''}`}
@@ -292,9 +408,9 @@ function ActorView({ a, tappable, onTap, bounce }: { a: ActorState; tappable?: b
       transition={{ left: { duration: a.secs, ease: 'linear' } }}
       onClick={tappable ? onTap : undefined}
     >
-      <motion.div initial={from ? initial : false} animate={{ x: 0, y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 14 }}>
+      <motion.div initial={from ? initial : false} animate={{ x: 0, y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 14, opacity: { duration: 0.15 } }}>
         <motion.div key={`${a.cheer}-${a.shake}`} animate={a.cheer && Date.now() - a.cheer < 1500 ? { scale: [1, 1.35, 1], rotate: [0, -8, 8, 0] } : a.shake && Date.now() - a.shake < 1500 ? { x: ['0%', '-12%', '12%', '-6%', '0%'] } : {}} transition={{ duration: 0.6 }}>
-          <motion.div animate={idle} transition={{ duration: bounce ? 0.25 : a.motion === 'bounce' ? 0.45 : 0.9, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}>
+          <motion.div key={bounce ? 'clap' : 'idle'} animate={idle} transition={{ duration: bounce ? 0.25 : a.motion === 'fly' ? 3.2 + (a.size % 3) * 0.5 : a.motion === 'bounce' ? 0.45 : 0.9, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}>
             <Pic k={a.art} className={a.flip ? 'flip' : ''} />
           </motion.div>
         </motion.div>
@@ -304,6 +420,13 @@ function ActorView({ a, tappable, onTap, bounce }: { a: ActorState; tappable?: b
 }
 
 function SpeechBubble({ a, children }: { a?: ActorState; children: React.ReactNode }) {
+  // half the bubble's width, in % of the stage, so it never sticks out at the sides
+  const anchor = useRef<HTMLDivElement>(null);
+  const [half, setHalf] = useState(25);
+  useLayoutEffect(() => {
+    const el = anchor.current, stage = el?.parentElement;
+    if (el && stage?.clientWidth) setHalf(Math.round((el.offsetWidth / stage.clientWidth) * 50));
+  }, [children]);
   if (!a) {
     return (
       <div className="banchor" style={{ left: '50%', top: '4%' }}>
@@ -315,13 +438,13 @@ function SpeechBubble({ a, children }: { a?: ActorState; children: React.ReactNo
   }
   // stage is 16:10, so an actor's height in % of stage height is about size * 1.6
   const top = Math.max(3, 100 - (100 - a.y) - a.size * 1.6 - 4);
-  const left = Math.min(78, Math.max(22, a.x));
+  const left = Math.min(98 - half, Math.max(2 + half, a.x));
   return (
     // the anchor does the centring; the inner bubble animates (motion would override a transform here)
-    <div className="banchor" style={{ left: `${left}%`, bottom: `${100 - top}%` }}>
-      <motion.div className="sbubble" initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
+    <div ref={anchor} className="banchor" style={{ left: `${left}%`, bottom: `${100 - top}%` }}>
+      <motion.div className="sbubble" initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 18, opacity: { duration: 0.15 } }}>
         {children}
-        <i className="tail" style={{ left: `${50 + (a.x - left) * 1.2}%` }} />
+        <i className="tail" style={{ left: `${Math.min(88, Math.max(12, 50 + ((a.x - left) / (2 * half)) * 100))}%` }} />
       </motion.div>
     </div>
   );
@@ -371,8 +494,30 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
   );
 }
 
+/** two big choices, e.g. Big or Small */
+function SortPanel({ b, onDone, host }: { b: Extract<Beat, { do: 'sort' }>; onDone: (missed: boolean) => void; host: string }) {
+  const [shake, setShake] = useState('');
+  const missed = useRef(false);
+  const answer = async (v: string) => {
+    if (v === b.answer) { sfx.yay(); await say(pick(PRAISE)); onDone(missed.current); }
+    else { missed.current = true; sfx.oops(); setShake(v); setTimeout(() => setShake(''), 450); await say(b.again, { voice: host }); }
+  };
+  return (
+    <div className="ask">
+      <div className="askq">🤔 {b.prompt}</div>
+      <div className="tf">
+        {b.options.map((o, i) => (
+          <motion.button key={o.value} className={`tfb ${i ? 's' : 't'} sortb`} whileTap={{ scale: 0.94 }} animate={shake === o.value ? { x: [0, -10, 10, 0] } : {}} onClick={() => answer(o.value)}>
+            <span className="sortpic" style={{ width: `${i ? 34 : 64}px` }}><Pic k={o.art} /></span>{o.label}
+          </motion.button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** "Is Leo right?" */
-function JudgePanel({ b, onDone }: { b: Extract<Beat, { do: 'judge' }>; onDone: (missed: boolean) => void }) {
+function JudgePanel({ b, onDone, host }: { b: Extract<Beat, { do: 'judge' }>; onDone: (missed: boolean) => void; host: string }) {
   const isTrue = b.said.id === b.truth.id;
   const [shakeBtn, setShakeBtn] = useState('');
   const missed = useRef(false);
@@ -380,7 +525,7 @@ function JudgePanel({ b, onDone }: { b: Extract<Beat, { do: 'judge' }>; onDone: 
     if (saysTrue === isTrue) { sfx.yay(); await say(pick(PRAISE)); onDone(missed.current); }
     else {
       missed.current = true; sfx.oops(); setShakeBtn(saysTrue ? 't' : 's'); setTimeout(() => setShakeBtn(''), 450);
-      await say(b.again, { voice: 'mum' });
+      await say(b.again, { voice: host });
       await say(sentenceText(b.said), { voice: 'kid' });
     }
   };

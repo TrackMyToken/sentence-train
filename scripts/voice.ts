@@ -43,6 +43,10 @@ const SHAPE: Record<Voice, string> = {
   kid: 'aresample=44100,asetrate=44100*1.28,aresample=44100,atempo=0.84,',
   // Mum: a little warmer and lower than Hoot
   mum: 'aresample=44100,asetrate=44100*0.93,aresample=44100,atempo=1.06,',
+  // Grandpa: deeper and a little slower
+  grandpa: 'aresample=44100,asetrate=44100*0.80,aresample=44100,atempo=1.15,',
+  // a girl friend: high and bright, different from Leo
+  girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };
 const keyOf = (text: string, voice: Voice) => audioKey(voice === 'hoot' ? normalize(text) : `${voice}|${normalize(text)}`);
 
