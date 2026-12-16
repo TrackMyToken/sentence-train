@@ -326,3 +326,48 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .move8 svg { position: absolute; inset: -8%; width: 116%; transform: rotate(-90deg); }
 .move8 circle { fill: rgba(255, 255, 255, .45); stroke: #ffc93c; stroke-width: 6; stroke-linecap: round; }
 .move8 > .pic { position: relative; }
+
+/* ---------- where things are: one picture on, in, under or behind another ---------- */
+.made.lost > .m0 { left: 6%; bottom: 0; width: 88%; opacity: .6; filter: grayscale(.45); }
+.made.lost > b { width: 56%; right: 22%; top: 20%; }
+.word .wpic .made.pos .pic { max-width: none; }
+
+/* campfire cards */
+.camp8 { position: absolute; left: 36%; bottom: 4%; width: 28%; z-index: 4; }
+.memo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; perspective: 700px; }
+.memo.m8 { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mcard { aspect-ratio: 1; border-radius: 18px; padding: 4px; background: linear-gradient(150deg, #5b4fc4, #2c2f7a); box-shadow: 0 5px 0 rgba(0, 0, 0, .2); display: grid; place-items: center; font-size: 34px; touch-action: manipulation; }
+.mcard.open { background: #fff; }
+.mcard.had { box-shadow: 0 0 0 4px #57c785, 0 5px 0 rgba(0, 0, 0, .15); }
+.mcard .pic { width: 100%; }
+
+/* furniture with spots to tap */
+.furn { position: absolute; bottom: 4%; aspect-ratio: 1; z-index: 4; }
+.furn .base, .furn .sits { position: absolute; display: block; bottom: 0; }
+.furn .base { z-index: 2; }
+.spot8 { position: absolute; aspect-ratio: 1; border-radius: 50%; padding: 0; z-index: 4; border: 3px dashed #fff; background: rgba(255, 214, 80, .55); color: #5a3a00; font-weight: 900; font-size: 5.5cqw; line-height: 1; opacity: .55; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.spot8.hot { opacity: 1; }
+.drag8 { touch-action: none; cursor: grab; position: relative; z-index: 5; }
+.gone8 { visibility: hidden; }
+
+/* the torch */
+.hid8 { position: absolute; width: 27%; padding: 0; z-index: 7; }
+.dark8 { position: absolute; inset: 0; z-index: 8; touch-action: none; transition: opacity .5s; }
+.dark8.day { opacity: 0; pointer-events: none; }
+
+/* the detective's lost things */
+.acts.n4 { grid-template-columns: repeat(4, 1fr); }
+.acts.n4 .actb { padding: 6px; }
+
+/* rocket fuel */
+.clue8 { position: absolute; left: 22%; bottom: 4%; width: 27%; z-index: 4; }
+.rocket8 { position: absolute; left: 54%; bottom: 5%; width: 17%; z-index: 5; padding: 0; }
+.rocket8.big { left: 36%; width: 28%; }
+.rocket8 b { position: absolute; left: 0; right: 0; bottom: -18%; text-align: center; font-size: 9cqw; transform: rotate(180deg); }
+.fuel8 { position: absolute; left: 71%; bottom: 5%; width: 5%; display: flex; flex-direction: column-reverse; gap: 2px; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, .85); z-index: 5; }
+.fuel8 i { aspect-ratio: 1; border-radius: 5px; background: #d9d4ee; display: grid; place-items: center; font-size: 3cqw; font-style: normal; }
+.fuel8 i.on { background: #ffd23f; }
+.word.hole { min-width: 58px; display: inline-grid; place-items: center; font-size: 24px; background: #fff; border: 3px dashed #ff8a3d; }
+.actb.wordy { font-weight: 800; font-size: 17px; color: #4a3a8a; }
+/* in the dark only the hidden animals are in the picture, so Leo is never "behind the tree" too */
+.stage:has(.dark8) .actor { opacity: 0 !important; transition: opacity .4s; }

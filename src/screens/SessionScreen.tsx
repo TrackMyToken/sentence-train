@@ -6,7 +6,7 @@ import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
 import { boardEpisode, buildEpisode, catchEpisode, chantEpisode, coachEpisode, echoEpisode, findEpisode, hideEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
-import { doitEpisode, lunchEpisode, mapEpisode, serveEpisode, spotEpisode, tasteEpisode } from '../content/games';
+import { blankEpisode, detectEpisode, doitEpisode, lunchEpisode, mapEpisode, memoryEpisode, putEpisode, serveEpisode, spotEpisode, tasteEpisode, torchEpisode } from '../content/games';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
@@ -66,6 +66,11 @@ function plan(day: Day): Step[] {
       taste: () => sc(tasteEpisode(day, w), 'taste', 'Yummy or yucky?'),
       lunch: () => sc(lunchEpisode(day, w), 'lunch', 'Pack the lunch!'),
       doit: () => sc(doitEpisode(day, w), 'doit', 'Let’s move!'),
+      memory: () => sc(memoryEpisode(day, w), 'memory', 'Find two the same!'),
+      put: () => sc(putEpisode(day, w), 'put', 'Put it there!'),
+      torch: () => sc(torchEpisode(day, w), 'torch', 'Look with the torch!'),
+      detect: () => sc(detectEpisode(day, w), 'detect', 'Where is it?'),
+      blank: () => sc(blankEpisode(day, w), 'blank', 'Fill the rocket!'),
       pop: () => sc(popEpisode(day, w), 'pop', 'Pop the balloon!'),
     };
     const flow: Episode[] = day.flow ?? ['echo', 'chant', 'find', 'build', 'judge', 'talk'];

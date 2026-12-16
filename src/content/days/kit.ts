@@ -37,4 +37,6 @@ export function host(id: string, voice: Voice, size = 26) {
 }
 /** three places in the middle, clear of the speech bubbles */
 export const THREE: World['spots'] = { middle: [{ x: 50, y: 98, size: 22 }, { x: 70, y: 88, size: 19 }, { x: 30, y: 88, size: 19 }] };
+/** the same three, a bit bigger, for pictures made of a thing and its place */
+export const ROOMY: World['spots'] = { middle: [{ x: 50, y: 98, size: 24 }, { x: 70, y: 82, size: 22 }, { x: 31, y: 82, size: 22 }] };
 export const prop = (id: string, art: string, x = 50, size = 24, y = 96): Actor => ({ id, art, x, y, size, z: 4, hidden: true });

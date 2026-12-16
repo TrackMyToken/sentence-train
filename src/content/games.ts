@@ -1,4 +1,5 @@
 import { text } from './build';
+import { itIs, nameOf, type Prep } from './places';
 import { MUM, draw, scene } from './practice';
 import type { Beat, Card, Day, GameData, SceneStory, Sentence, Voice, World } from './types';
 
@@ -22,6 +23,17 @@ export const SAY = {
   lunchEnd: 'Two yummy lunch boxes!',
   ready: 'Ready? Do it now!',
   medal: 'You are a superhero!',
+  memory: 'Turn two cards! Can you find the same?',
+  memoryEnd: 'You found them all!',
+  put: (n: string, p: string, f: string) => `Put the ${n} ${p} the ${f}!`,
+  torch: 'It is dark! Move your light and look!',
+  detect: 'Ask me! What is lost?',
+  detectMore: 'What is next? Ask me!',
+  detectEnd: 'We found everything! Great detective!',
+  blank: 'Oh no! A word is missing! Help me!',
+  blankSay: (s: Sentence) => `${s.words.map((w) => (w.r === 'where' ? 'hmm' : w.t)).join(' ').replace(' hmm ', ', hmm, ')}!`,
+  count: 'Five! Four! Three! Two! One! Tap the rocket!',
+  fly: 'Wow! We are flying!',
 };
 export const CAPTION: Record<string, string> = {
   spot: 'One, or many?',
@@ -30,6 +42,11 @@ export const CAPTION: Record<string, string> = {
   taste: 'Yummy or yucky?',
   lunch: 'Lunch time!',
   doit: 'Stand up! Let’s move!',
+  memory: 'Let’s play cards!',
+  put: 'Let’s tidy the room!',
+  torch: 'Who is in the dark forest?',
+  detect: 'You are a detective now!',
+  blank: 'The rocket needs fuel!',
 };
 
 const play = (world: World, key: string, game: GameData): SceneStory => {
@@ -102,6 +119,75 @@ export function doitEpisode(day: Day, world: World, rounds = 5): SceneStory {
   return play(world, 'doit', { g: 'doit', rounds: [...real.slice(0, rounds - 2), silly[0], real[rounds - 2]] });
 }
 
+/** campfire cards: every card says its sentence when it turns */
+export function memoryEpisode(day: Day, world: World): SceneStory {
+  const all = draw(day.cards);
+  const board = (from: number, n: number) => all.slice(from, from + n).map((c) => ({ s: c.s, card: c.id, art: c.thing!.art }));
+  return play(world, 'memory', { g: 'memory', boards: [board(0, 3), board(3, 4)] });
+}
+
+/** "The cat is under the bed.": what, where, and which furniture, read from the card's picture key */
+const parts = (c: Card) => {
+  const [prep, art, place] = c.thing!.art.slice(4).split('|');
+  return { prep: prep as Prep, art, place };
+};
+const roomOf = (cards: Card[]) => {
+  const m = new Map<string, Prep[]>();
+  for (const c of cards) { const p = parts(c); if (!m.get(p.place)?.includes(p.prep)) m.set(p.place, [...(m.get(p.place) ?? []), p.prep]); }
+  return [...m].map(([art, preps]) => ({ art, preps }));
+};
+
+/** put the cat under the bed: first one piece of furniture, then two */
+export function putEpisode(day: Day, world: World, rounds = 5): SceneStory {
+  const room = roomOf(day.cards);
+  const two = room.filter((r) => r.preps.length > 1);
+  const picks = shuffle(day.cards.filter((c) => two.some((r) => r.art === parts(c).place)));
+  const boxed = shuffle(day.cards.filter((c) => parts(c).prep === 'in'))[0];
+  return play(world, 'put', {
+    g: 'put',
+    rounds: [...picks.slice(0, rounds - 1), boxed].map((c, i) => {
+      const { prep, art, place } = parts(c);
+      const here = room.find((r) => r.art === place)!, other = shuffle(room.filter((r) => r.art !== place))[0];
+      return { s: c.s, card: c.id, say: SAY.put(nameOf(art), prep, nameOf(place)), thing: art, place, prep, room: i < 2 ? [here] : shuffle([here, other]) };
+    }),
+  });
+}
+
+/** the dark forest: the right one, its twin (next to / behind), and somebody else */
+export function torchEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const all = draw(day.cards);
+  return play(world, 'torch', {
+    g: 'torch',
+    rounds: all.slice(0, rounds).map((c) => {
+      const twin = all.find((x) => x !== c && x.thing!.pair === c.thing!.pair)!;
+      const third = shuffle(all.filter((x) => parts(x).place !== parts(c).place))[0];
+      return { s: c.s, card: c.id, answer: c.id, options: shuffle([c, twin, third]).map((x) => ({ id: x.id, art: x.thing!.art })) };
+    }),
+  });
+}
+
+/** four lost things, four hiding places; the child asks, listens and looks */
+export function detectEpisode(day: Day, world: World): SceneStory {
+  const room = shuffle(day.room!).slice(0, 2);
+  const spots = shuffle(room.flatMap((r) => r.preps.map((prep) => ({ place: r.art, prep }))));
+  const lost = shuffle(day.lost!).slice(0, spots.length);
+  return play(world, 'detect', { g: 'detect', room, hidden: lost.map((l, i) => ({ ...l, ...spots[i], s: itIs(spots[i].prep, spots[i].place) })) });
+}
+
+/** review: which little word is missing? every right word is fuel for the rocket */
+export function blankEpisode(day: Day, world: World, rounds = 5): SceneStory {
+  const lists = day.review!.map((l) => shuffle(l.filter((c) => c.thing!.art.startsWith('pos:'))));
+  const all: Prep[] = ['on', 'in', 'under', 'next to', 'behind'];
+  return play(world, 'blank', {
+    g: 'blank',
+    rounds: Array.from({ length: rounds }, (_, i) => {
+      const c = lists[i % lists.length].pop()!;
+      const { prep } = parts(c);
+      return { s: c.s, card: c.id, art: c.thing!.art, said: SAY.blankSay(c.s), prep, preps: shuffle([prep, ...shuffle(all.filter((p) => p !== prep)).slice(0, 2)]) };
+    }),
+  });
+}
+
 /** everything these games can say */
 export function gameLines(day: Day): [string, Voice][] {
   const H = day.world!.cast.host.voice, K = day.world!.cast.kid.voice;
@@ -115,6 +201,19 @@ export function gameLines(day: Day): [string, Voice][] {
   if (has('taste')) { out.push([SAY.taste, H], [SAY.tasteEnd, H]); day.taste!.forEach((t) => { out.push([text(t.like), K], [text(t.dont), K], [t.ask, H]); }); }
   if (has('lunch')) { out.push([SAY.lunch, H], [SAY.lunchEnd, H]); Object.keys(day.foods!).forEach((f) => out.push([SAY.lunchWho(f), H])); day.cards.forEach((c) => both(c.s)); }
   if (has('doit')) { out.push([SAY.ready, H], [SAY.medal, H]); day.moves!.forEach((m) => out.push([m.ask, H], [text(m.can), K], [text(m.cant), K])); }
+  if (has('memory')) { out.push([SAY.memory, H], [SAY.memoryEnd, H]); day.cards.forEach((c) => out.push([text(c.s), K])); }
+  if (has('put')) day.cards.forEach((c) => { const p = parts(c); both(c.s); out.push([SAY.put(nameOf(p.art), p.prep, nameOf(p.place)), H]); });
+  if (has('torch')) { out.push([SAY.torch, H]); day.cards.forEach((c) => both(c.s)); }
+  if (has('detect')) {
+    out.push([SAY.detect, H], [SAY.detectMore, H], [SAY.detectEnd, H]);
+    day.lost!.forEach((l) => out.push([text(l.q), K]));
+    day.room!.forEach((r) => r.preps.forEach((p) => both(itIs(p, r.art))));
+  }
+  if (has('blank')) {
+    out.push([SAY.blank, H], [SAY.count, H], [SAY.fly, H]);
+    day.review!.flat().forEach((c) => { if (c.thing!.art.startsWith('pos:')) { both(c.s); out.push([SAY.blankSay(c.s), H]); } });
+    ['on', 'in', 'under', 'next to', 'behind'].forEach((p) => out.push([p, 'hoot']));
+  }
   if (out.length) out.push([MUM.oops, H]);
   return out;
 }

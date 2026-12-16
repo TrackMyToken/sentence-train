@@ -1,6 +1,7 @@
 import { motion, type TargetAndTransition, type Transition } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { say, sfx } from '../engine/audio';
+import { layout, type Prep, type Spot } from '../content/places';
 import type { Layer, MotionName, Scene, Sentence, Word } from '../content/types';
 
 const BASE = import.meta.env.BASE_URL;
@@ -20,6 +21,8 @@ export function setPersonalArt(key: string, url: string | null) {
 }
 export const artUrl = (key: string) => personal[key] || `${BASE}art/${key}.webp`;
 
+export const spotStyle = (s: Spot): React.CSSProperties => ({ left: `${s.x - s.s / 2}%`, bottom: `${s.b}%`, width: `${s.s}%`, zIndex: s.back ? 1 : 3, clipPath: s.clip ? `inset(-20% 0 ${s.clip}% 0)` : undefined });
+
 export function Pic({ k, className, style }: { k: string; className?: string; style?: React.CSSProperties }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [k]);
@@ -27,14 +30,25 @@ export function Pic({ k, className, style }: { k: string; className?: string; st
     return <span className={`pic ph ${className || ''}`} style={style}>{PLACEHOLDER[k] || '❔'}</span>;
   }
   // pictures made of other pictures: "trio:a|b|c" (a group), "likes:kid|food" (a thought), and badges
-  const made = /^(trio|likes|like|yuck|can|cant):(.+)$/.exec(k);
+  const made = /^(trio|likes|like|yuck|can|cant|lost):(.+)$/.exec(k);
   if (made) {
     const [, kind, rest] = made;
-    const badge = { like: '😋', yuck: '🤢', can: '✅', cant: '❌' }[kind];
+    const badge = { like: '😋', yuck: '🤢', can: '✅', cant: '❌', lost: '❓' }[kind];
     return (
       <span className={`pic made ${kind} ${className || ''}`} style={style}>
         {rest.split('|').map((x, i) => <span key={i} className={`m${i}`}><Pic k={x} /></span>)}
         {badge && <b>{badge}</b>}
+      </span>
+    );
+  }
+  // "pos:under|sticker/cat|home/bed": a thing on, in, under, next to or behind something
+  if (k.startsWith('pos:')) {
+    const [prep, thing, place] = k.slice(4).split('|');
+    const { w, x, spot } = layout(prep as Prep, place);
+    return (
+      <span className={`pic made pos ${className || ''}`} style={style}>
+        <span style={{ left: `${x}%`, bottom: 0, width: `${w}%`, zIndex: 2 }}><Pic k={place} /></span>
+        <span style={spotStyle(spot)}><Pic k={thing} /></span>
       </span>
     );
   }

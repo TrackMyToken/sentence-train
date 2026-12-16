@@ -1,3 +1,5 @@
+import type { Prep } from './places';
+
 /** what a word does in the sentence: drives its colour everywhere in the app */
 export type Role = 'who' | 'doing' | 'thing' | 'desc' | 'where' | 'small' | 'ask';
 
@@ -58,7 +60,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero' | 'raccoon' | 'mouse' | 'fox' | 'frog' | 'alien';
 
 export interface Actor {
   id: string;
@@ -125,7 +127,16 @@ export type GameData =
   | { g: 'serve'; kids: Kid[]; rounds: { s: Sentence; card: string; food: string; who: string; art: string; foods: { name: string; art: string }[] }[] }
   | { g: 'taste'; rounds: Taste[] }
   | { g: 'lunch'; kids: (Kid & { foods: string[] })[]; rounds: { food: string; art: string; who: string; s: Sentence; card: string; ask: string }[] }
-  | { g: 'doit'; rounds: Move[] };
+  | { g: 'doit'; rounds: Move[] }
+  | { g: 'memory'; boards: { s: Sentence; card: string; art: string }[][] }
+  /** put it there: the room has one or two pieces of furniture, each with its spots */
+  | { g: 'put'; rounds: { s: Sentence; card: string; say: string; thing: string; place: string; prep: Prep; room: Furniture[] }[] }
+  | { g: 'torch'; rounds: Pick3[] }
+  /** the child asks "Where is the key?" (he picks what), the host tells him where, he looks there */
+  | { g: 'detect'; room: Furniture[]; hidden: { name: string; art: string; q: Sentence; s: Sentence; card: string; place: string; prep: Prep }[] }
+  /** a sentence with a hole: pick the missing little word, and the rocket gets fuel */
+  | { g: 'blank'; rounds: { s: Sentence; card: string; art: string; said: string; prep: Prep; preps: Prep[] }[] };
+export interface Furniture { art: string; preps: Prep[] }
 export interface Kid { name: string; art: string }
 export interface Taste { art: string; ask: string; like: Sentence; dont: Sentence }
 export interface Move { art: string; ask: string; can: Sentence; cant: Sentence; /** something a child can really try at home */ real?: boolean }
@@ -153,7 +164,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit' | 'memory' | 'put' | 'torch' | 'detect' | 'blank';
 
 export interface Day {
   id: string;
@@ -187,6 +198,9 @@ export interface Day {
   kids?: Kid[];
   taste?: Taste[];
   moves?: Move[];
+  /** the detective's lost things and the furniture they can hide at */
+  lost?: { name: string; art: string; q: Sentence; card: string }[];
+  room?: Furniture[];
   /** review days: the cards of earlier days, one list per day, for the balloon game */
   review?: Card[][];
   /** for grown-ups: what to practise at home */

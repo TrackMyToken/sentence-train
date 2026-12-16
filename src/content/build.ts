@@ -9,7 +9,7 @@ export function S(src: string, end: Sentence['end'] = '.'): Sentence {
   const words: Word[] = src.split(' ').map((tok) => {
     // a made-up picture is written with ';' ("@like;food/pizza"), because ':' already splits the word
     const [main, raw] = tok.split('@');
-    const pic = raw?.replace(/;/g, ':');
+    const pic = raw?.replace(/;/g, ':').replace(/_/g, ' ');
     const [t, r] = main.split(':');
     return { t: t.replace(/_/g, ' '), r: (r || 'small') as Role, pic: pic ? (pic.includes('/') ? pic : `sticker/${pic}`) : undefined };
   });

@@ -66,6 +66,11 @@ const SHAPE: Record<Voice, string> = {
   bunny: shape(1.23, 1.0), // Lolly
   goat: shape(0.83, 0.95), // Farmer Gus
   hero: shape(1.06, 1.1), // Captain Zoom
+  raccoon: shape(0.97, 0.92), // Ranger Rocky
+  mouse: shape(1.5, 1.04), // Tilly
+  fox: shape(1.17, 1.06), // Fern
+  frog: shape(0.7, 1.0), // Detective Hopper
+  alien: `${shape(1.3, 0.94)}aecho=0.8:0.6:22:0.3,`, // Zib, with a little space echo
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };
