@@ -1,16 +1,16 @@
 import { S, text } from './build';
 import { NUM } from './games';
 import { MUM, scene } from './practice';
-import type { Beat, Card, Day, Episode, GameData, Patient, Reply, SceneStory, Sentence, Thing, Turn, Voice, World } from './types';
+import { H, K, both, pick3, rnd, shuffle, type Game } from './special';
+import { EXPLAIN, type Explain } from './explain';
+import { TOGETHER, type Together } from './together';
+import type { Beat, Card, Day, Episode, Patient, Reply, SceneStory, Thing, Turn, Voice, World } from './types';
 
 /*
  * The one-of-a-kind games of Days 26 to 40. Listening gets shorter and talking gets longer:
  * asking in a shop, answering friends, telling a trip, reading the news, making up a story.
  * Each game has a title for the owl, a builder and the list of its lines; src/games/More.tsx plays them.
  */
-const rnd = (n: number) => Math.floor(Math.random() * n);
-const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-
 export const MSAY = {
   mine: 'Everything is in one basket! Listen! Whose is it?',
   museum: 'Listen! Is it near, or far away?',
@@ -104,23 +104,7 @@ export const PATIENTS: Patient[] = [
 ];
 
 /* ---------- builders ---------- */
-interface Game { hoot: string; caption: string; build: (day: Day) => GameData; lines: (day: Day) => [string, Voice][] }
-type More = Extract<Episode, 'mine' | 'museum' | 'snow' | 'shop' | 'shadow' | 'reply' | 'album' | 'trip' | 'news' | 'crystal' | 'time' | 'doctor' | 'order' | 'tale' | 'party'>;
-
-/** hear a sentence, pick one of three pictures; the lists of a review day take turns */
-function pick3(day: Day, rounds: number) {
-  const lists = (day.review ?? [day.cards]).map((l) => shuffle(l));
-  return Array.from({ length: rounds }, (_, i) => {
-    const l = lists[i % lists.length], c = l.pop()!;
-    const pool = (day.review ?? [day.cards])[i % lists.length].filter((x) => x.s.id !== c.s.id);
-    const twin = c.thing!.pair ? pool.find((x) => x.thing!.pair === c.thing!.pair) : undefined;
-    const wrong = [twin, ...shuffle(pool.filter((x) => x !== twin))].filter((x): x is Card => !!x).slice(0, 2);
-    return { s: c.s, card: c.id, answer: c.id, options: shuffle([c, ...wrong]).map((x) => ({ id: x.id, art: x.thing!.art })) };
-  });
-}
-const H = (d: Day) => d.world!.cast.host.voice;
-const K = (d: Day) => d.world!.cast.kid.voice;
-const both = (d: Day, s: Sentence): [string, Voice][] => [[text(s), H(d)], [text(s), K(d)]];
+type More = Extract<Episode, 'mine' | 'museum' | 'snow' | 'shop' | 'shadow' | 'reply' | 'album' | 'trip' | 'news' | 'crystal' | 'time' | 'doctor' | 'order' | 'tale' | 'party'> | Together | Explain;
 
 export const MORE: Record<More, Game> = {
   mine: {
@@ -266,6 +250,8 @@ export const MORE: Record<More, Game> = {
     build: (day) => ({ g: 'party', guests: shuffle(day.guests!).slice(0, 4) }),
     lines: (d) => [[MSAY.party, H(d)], [MSAY.partyWish, H(d)], [MSAY.partyEnd, H(d)], ...d.guests!.flatMap((x): [string, Voice][] => [[x.turn.q, x.voice], [x.turn.re, x.voice], [x.turn.hint, K(d)]])],
   },
+  ...TOGETHER,
+  ...EXPLAIN,
 };
 const itIsA = (n: string, art: string) => S(`It:who@owl/think is:doing ${/^[aeiou]/.test(n) ? 'an' : 'a'}:small ${n.replace(/ /g, '_')}:thing@${art.replace('shadow:', '')}`, '!');
 

@@ -29,6 +29,10 @@ export function host(id: string, voice: Voice, size = 26) {
     owl: (text: string): Beat[] => [{ do: 'say', who: 'hoot', voice: 'hoot', text }],
     says: (l: Sentence | string, pose: 'talk' | 'cheer' | 'wow' = 'talk') => line(id, voice, l, art(pose), art('stand')),
     leo: (l: Sentence | string, pose: 'point' | 'jump' | 'wave' = 'point') => line('leo', 'kid', l, `people/leo-${pose}`, 'people/leo-stand'),
+    /** Leo speaks, and stays the way he looks */
+    me: (text: string): Beat[] => [{ do: 'say', who: 'leo', voice: 'kid', text }],
+    /** somebody else speaks */
+    other: (who: string, v: Voice, text: string): Beat[] => [{ do: 'say', who, voice: v, text }],
     ask: (text: string, s: Sentence): Beat[] => [{ do: 'pose', who: id, art: art('talk') }, { do: 'ask', voice, look: id, text, s }, { do: 'pose', who: id, art: art('stand') }],
     show: (who: string, from: 'left' | 'right' | 'top' | 'pop' = 'pop'): Beat[] => [{ do: 'show', who, from }],
     hide: (who: string): Beat[] => [{ do: 'hide', who }],

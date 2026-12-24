@@ -102,3 +102,11 @@ export const Panel = ({ q, children, hear }: { q: string; children?: ReactNode; 
   </div>
 );
 
+export type Go = <T>(p: Promise<T>) => Promise<T>;
+export const nudge = { whileTap: { scale: 0.88 } };
+export const hop = { animate: { y: [0, -12] }, transition: { duration: 0.3, repeat: Infinity, repeatType: 'mirror' as const } };
+/** a little band plays while they do it */
+export function useBand() {
+  const live = useLive();
+  return async (ms: number) => { for (let i = 0; i * 120 < ms && live.current; i++) { sfx.beat(i); await wait(120); } };
+}

@@ -9,10 +9,11 @@ import { MUM } from '../content/practice';
 import type { GameData, Stop } from '../content/types';
 import { playVoice, say, sfx } from '../engine/audio';
 import { listenBlow } from '../engine/mic';
-import { getProgress } from '../engine/store';
 import { Big, Confetti, Pic, pick, shuffle, wait } from '../ui/kit';
 import { Panel, useLive, useRounds, useScript, wobble, type GameApi, type Props } from './rounds';
 import { Mic } from './Talk';
+import { Certificate } from './Certificate';
+import { TogetherGame } from './Together';
 
 /* The games of Days 26 to 40. Their words and rounds come from src/content/more.ts. */
 
@@ -712,7 +713,6 @@ function Party({ d, api }: Props<'party'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, s.busy]);
   const puff = () => { if (phase !== 'blow' || !s.free()) return; sfx.tap(); if (lights > 1) setLights(lights - 1); else finish(); };
-  const name = getProgress().name || 'Superstar';
   return (
     <>
       {createPortal(<>
@@ -735,9 +735,7 @@ function Party({ d, api }: Props<'party'>) {
       </Panel>}
       {phase === 'blow' && <Panel q="🎂 Blow the candles out!"><div className="puff9">🌬️</div></Panel>}
       {phase === 'paper' && <Panel q="🏆 For you!">
-        <motion.div className="paper9" initial={{ scale: 0, rotate: -8 }} animate={{ scale: 1, rotate: 0 }}>
-          <small>★ Certificate ★</small><h3>{name}</h3><p>can speak English!</p><div><Pic k="owl/happy" /><span>40 days<br />{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span><Pic k="people/leo-jump" /></div>
-        </motion.div>
+        <Certificate days={40} />
         <div className="actions"><Big disabled={s.busy} onClick={api.done}>🎉 Hooray!</Big></div>
       </Panel>}
     </>
@@ -761,6 +759,6 @@ export function MoreGame({ game, api }: { game: GameData; api: GameApi }) {
     case 'order': return <Order d={game} api={api} />;
     case 'tale': return <Tale d={game} api={api} />;
     case 'party': return <Party d={game} api={api} />;
-    default: return null;
+    default: return <TogetherGame game={game} api={api} />;
   }
 }

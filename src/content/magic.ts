@@ -39,7 +39,9 @@ const FRIEND: Record<string, [Voice, number]> = {
   mum: ['mum', 27], dad: ['dad', 28], nana: ['nana', 27], rosie: ['teacher', 27], momo: ['monkey', 22], mia: ['girl', 22], kiki: ['coach', 27], bruno: ['bear', 30],
   polly: ['parrot', 26], pippo: ['pig', 26], lolly: ['bunny', 26], gus: ['goat', 26], zoom: ['hero', 26], tilly: ['mouse', 20], hopper: ['frog', 26], zib: ['alien', 24],
   dilly: ['duck', 25], hetty: ['hippo', 27], toto: ['turtle', 26], kobi: ['koala', 26], dina: ['dino', 28], pingo: ['penguin', 25], gigi: ['giraffe', 28], ella: ['mammoth', 29],
-  cami: ['camel', 28], olive: ['ostrich', 27], spike: ['hedgehog', 25], zuri: ['zebra', 27], drago: ['dragon', 26],
+  cami: ['camel', 28], olive: ['ostrich', 27], spike: ['hedgehog', 25], zuri: ['zebra', 27], drago: ['dragon', 26], taro: ['tiger', 29], ollie: ['otter', 26], luna: ['cat', 25],
+  jojo: ['genie', 27], gogo: ['gorilla', 29], muffin: ['monster', 25], rudi: ['rooster', 26], otto: ['octopus', 29], molly: ['mole', 25], poppy: ['poodle', 27], maggie: ['magpie', 24], zippy: ['snail', 26], rory: ['lion', 29],
+  sissi: ['spider', 27], sid: ['snake', 28], hugo: ['giant', 36], puffy: ['cloud', 27], tut: ['mummy', 23], biscuit: ['hound', 27], lala: ['llama', 28], wilma: ['witch', 27], boris: ['troll', 28], coco: ['croc', 27],
 };
 const pose = (id: string, p: string) => (p.includes('/') ? p : `people/${id}-${p}`);
 /** Leo, on the left */
@@ -636,6 +638,288 @@ export const MAGIC: Magic[] = [
       after: [look('leo', 'wave'), ...tell('rosie', 'See you tomorrow, Leo!', 'laugh'), hide('bag'), look('leo', 'leo-do/run', { flip: true }), go('leo', { x: -20, secs: 1 })],
     },
     home: 'Say it to the park, to the teacher, to the moon.',
+  },
+  /* ---------- Days 41 to 50 ---------- */
+  {
+    id: 'hungry', say: 'I am hungry!', pic: 'food/soup',
+    a: {
+      bg: 'bg/forest', cast: [leo(), fr('bruno'), off(at('soup', 'food/soup', 50, 23, 97))],
+      before: says('Grrr! What was that? A lion? No! It is my tummy!'),
+      after: [...tell('bruno', 'Me too! Come and eat with me!', 'cheer'), show('soup'), ...says('Mmm! Bear soup! Thank you!', 'jump')],
+    },
+    b: {
+      bg: 'bg/space', cast: [leo(16, 'leo-do/astronaut', 25), fr('zib'), off(at('moon', 'food/cheese', 50, 34, 74))],
+      before: tell('zib', 'Beep! The moon is far away! We fly and fly!'),
+      after: [show('moon', 'top'), ...tell('zib', 'Look! The moon is a big cheese!', 'cheer'), ...says('Yummy! Can I have a bite?', 'leo-is/laugh')],
+    },
+    home: 'Wait with the snack until the words come. Then ask back: "What do you want to eat?"',
+  },
+  {
+    id: 'idea', say: 'Good idea!', pic: 'icon/idea',
+    a: {
+      bg: 'bg/beach', cast: [leo(), fr('hetty'), off(at('drops', 'icon/drops', 52, 26, 90))],
+      before: tell('hetty', 'It is so hot! Let’s jump into the water!'),
+      after: [go('hetty', { x: 56, y: 88, secs: 0.6 }), sound('whoosh'), show('drops'), ...tell('hetty', 'Splash! Now everybody is wet!', 'cheer'), ...says('Ha ha! Even the sun!', 'leo-is/laugh')],
+    },
+    b: {
+      bg: 'bg/livingroom', cast: [leo(), fr('dad'), off(at('tent', 'home/tent', 50, 34, 97))],
+      before: tell('dad', 'Let’s make a tent with this blanket!'),
+      after: [show('tent'), ...tell('dad', 'Come in! It is our secret house!', 'laugh'), hide('leo'), hide('dad'), wait(500), ...it('tent', 'kid', 'Shh! Nobody can see us!')],
+    },
+    home: 'Suggest two things: a bad one ("Let’s eat the soap!") and a good one. He may only say it to the good one.',
+  },
+  {
+    id: 'try', say: 'Let me try!', pic: 'leo-do/nose',
+    a: {
+      bg: 'bg/circus', cast: [leo(18, 'stand', 25), fr('taro')],
+      before: tell('taro', 'Look! I can stand on one leg, with a ball on my nose!'),
+      after: [look('leo', 'leo-do/nose'), sound('drum'), wait(900), ...tell('taro', 'Wow! You are better than me!', 'cheer'), sound('yay')],
+    },
+    b: {
+      bg: 'bg/kitchen', cast: [leo(18, 'stand', 25), fr('pippo')],
+      before: tell('pippo', 'Mix, mix, mix! Cooking is so hard!'),
+      after: [look('leo', 'leo-do/cook'), wait(900), ...tell('pippo', 'Mmm! It is perfect! You are the chef now!', 'cheer')],
+    },
+    home: 'Do something very slowly: open a bottle, peel a banana. When he says it, let him, even if it takes long.',
+  },
+  {
+    id: 'minute', say: 'Just a minute!', pic: 'train/clock',
+    a: {
+      bg: 'bg/bedroom', cast: [leo(18, 'leo-do/dress', 25), fr('mum', 84, { flip: true }), off(at('shoe', 'home/shoe', 18, 10, 42, { z: 9 }))],
+      before: tell('mum', 'Leo! Come, please! We are late!'),
+      after: [...tell('mum', 'Okay! I can wait!'), look('leo', 'stand'), show('shoe', 'top'), ...says('I am ready! Look!', 'jump', 'stand'), ...tell('mum', 'Ha ha! Your shoe is on your head!')],
+    },
+    b: {
+      bg: 'bg/station', cast: [leo(12), at('train', 'train/engine', 48, 34, 78, { z: 3 }), fr('bruno'), off(at('teddy', 'sticker/teddy', 26, 15, 97))],
+      before: [...tell('bruno', 'All aboard! The train is going!'), ...says('Oh no! Where is my teddy?')],
+      after: [...tell('bruno', 'No problem! The train waits for teddy!', 'cheer'), show('teddy', 'left'), ...says('Here he is! Now we can go!', 'jump')],
+    },
+    home: 'Children hear this all day long. Now he may say it too. When he does, really wait for him.',
+  },
+  {
+    id: 'show', say: 'Show me, please!', pic: 'sticker/ladybird',
+    a: {
+      bg: 'bg/playground', cast: [leo(), fr('tilly', 78), off(at('bug', 'sticker/ladybird', 60, 14, 74, { z: 7 }))],
+      before: tell('tilly', 'I have something in my hand! It is a secret!'),
+      after: [show('bug'), ...tell('tilly', 'Look! A little ladybird!', 'cheer'), go('bug', { x: 40, y: 20, size: 8, secs: 1.4 }), ...says('It can fly! Bye-bye!', 'wave')],
+    },
+    b: {
+      bg: 'bg/livingroom', cast: [leo(), fr('nana'), off(at('photo', 'was:kids/sam-happy', 50, 27, 92))],
+      before: tell('nana', 'I have an old photo! It is your dad!'),
+      after: [show('photo'), ...tell('nana', 'He was five!', 'laugh'), ...says('Ha ha! Dad was so small!', 'leo-is/laugh')],
+    },
+    home: 'Hide something small in your hand and look very happy. Then wait.',
+  },
+  {
+    id: 'mine', say: 'That is mine!', pic: 'sticker/ball',
+    a: {
+      bg: 'bg/park', cast: [leo(), at('dog', 'sticker/dog', 74, 26, 97, { flip: true }), at('ball', 'sticker/ball', 58, 14, 97, { z: 6 })],
+      before: it('dog', 'bear', 'Woof! What a nice ball!'),
+      after: [...it('dog', 'bear', 'Oh! Sorry! Here you are!'), go('ball', { x: 32, y: 97, secs: 0.6 }), ...says('We can play together!', 'jump'), { do: 'pose', who: 'dog', art: 'act/dog-jump', motion: 'bounce' }, wait(900)],
+    },
+    b: {
+      bg: 'bg/hotel', cast: [leo(), fr('muffin'), at('sock', 'wash/sock', 68, 15, 72, { z: 7 })],
+      before: tell('muffin', 'Oh! A beautiful sock! For me!', 'cheer'),
+      after: [...tell('muffin', 'Really? Oh! I am sorry!', 'wow'), go('sock', { x: 34, y: 84, secs: 0.6 }), ...says('Phew! It smells! You can have it!', 'leo-is/laugh')],
+    },
+    home: 'Drink from his cup "by mistake". He says it, you say sorry. Better than pulling and crying, also with other children.',
+  },
+  {
+    id: 'understand', say: 'I don’t understand!', pic: 'owl/think',
+    a: {
+      bg: 'bg/reef', cast: [leo(), fr('otto')],
+      before: tell('otto', 'Blub, blub, blubbedi, blub?'),
+      after: [...tell('otto', 'Oh! Sorry! I said: I like your shoes!', 'cheer'), ...says('Ha ha! Thank you!', 'leo-is/laugh')],
+    },
+    b: {
+      bg: 'bg/street', cast: [leo(), fr('dilly'), off(at('ice', 'sticker/ice-cream', 48, 20, 96))],
+      before: tell('dilly', 'Go left, then right, then left, then up, then down, then back!'),
+      after: [...tell('dilly', 'Okay! Slowly! Look! There it is!'), show('ice'), ...says('Ice cream! Now I understand!', 'jump')],
+    },
+    home: 'Explain something in a much too difficult way, on purpose. A child who dares to say this learns faster at school.',
+  },
+  {
+    id: 'guess', say: 'Guess what!', pic: 'icon/star',
+    a: {
+      bg: 'bg/garden', cast: [leo(), fr('mia', 80), off(at('dog', 'sticker/dog', 46, 22, 97))],
+      before: says('I have news! Big, big news!', 'jump', 'stand'),
+      after: [...tell('mia', 'What? Tell me!'), ...says('We have a new dog!', 'jump'), show('dog', 'left', 'bounce'), ...it('dog', 'bear', 'Woof! Hello!'), ...tell('mia', 'Oh! He is so sweet!', 'jump')],
+    },
+    b: {
+      bg: 'bg/tunnel', cast: [leo(), fr('molly'), off(at('teddy', 'sticker/teddy', 50, 22, 60, { motion: 'float' }))],
+      before: tell('molly', 'Hello, Leo! You look so happy!'),
+      after: [...tell('molly', 'What? What is it?', 'wow'), ...says('My teddy can fly!', 'jump'), show('teddy', 'top'), ...tell('molly', 'Oh! I need new glasses!', 'wow')],
+    },
+    home: 'Begin one piece of news every evening with these words. Then it is his turn.',
+  },
+  {
+    id: 'hurry', say: 'Hurry up!', pic: 'sticker/bus',
+    a: {
+      bg: 'bg/busstop', cast: [leo(12), at('bus', 'sticker/bus', 44, 32, 92, { z: 3 }), fr('toto', 104)],
+      before: [...says('The bus is here! Where is Toto?'), go('toto', { x: 90, secs: 1.5 }), ...tell('toto', 'I am coming! One step! Two steps!')],
+      after: [sound('whoosh'), go('toto', { x: 68, secs: 0.7 }), ...tell('toto', 'Puh! I was so fast! Did you see that?', 'cheer'), ...it('bus', 'hippo', 'Beep, beep! All in! Let’s go!')],
+    },
+    b: {
+      bg: 'bg/racetrack', cast: [leo(10), fr('zippy', 34, { size: 24 })],
+      before: tell('zippy', 'I am in a race! But this flower smells so good!'),
+      after: [sound('whoosh'), go('zippy', { x: 128, secs: 0.9 }), ...hoot('Whoosh! And he wins!'), ...says('Wow! Go, Zippy, go!', 'jump')],
+    },
+    home: 'Be a snail on the way to the bath. He is the coach.',
+  },
+  {
+    id: 'well', say: 'Well done!', pic: 'prop/medal',
+    a: {
+      bg: 'bg/sports', cast: [leo(), fr('ollie', 74), off(at('medal', 'prop/medal', 50, 18, 80))],
+      before: tell('ollie', 'Look! I can jump over the big rock! Hop!', 'cheer'),
+      after: [show('medal', 'top'), go('medal', { x: 66, y: 82, size: 13 }), ...tell('ollie', 'For me? Thank you! Now you!', 'cheer')],
+    },
+    b: {
+      bg: 'bg/artroom', cast: [leo(), fr('drago'), off(at('pic', 'leo-as/lion', 50, 27, 92)), ...hearts(3, 68)],
+      before: [...tell('drago', 'I painted you! Look!'), show('pic')],
+      after: [...showHearts(3), ...tell('drago', 'Oh! You are so nice!', 'cheer'), ...says('Roar! I look like a lion!', 'leo-is/laugh')],
+    },
+    home: 'Let him praise you: for the parked car, for the fried egg. Praise in both directions makes a warm talk.',
+  },
+  /* ---------- Days 51 to 60 ---------- */
+  {
+    id: 'cold', say: 'I am cold!', pic: 'leo-is/cold',
+    a: {
+      bg: 'bg/snow', cast: [leo(18, 'leo-is/cold', 25), fr('pingo'), off(at('blanket', 'cure/blanket', 50, 24, 97))],
+      before: tell('pingo', 'What a beautiful, warm day! Do you want an ice cream?', 'cheer'),
+      after: [...tell('pingo', 'Cold? Oh! You have no feathers! Poor boy!', 'wow'), show('blanket'), go('blanket', { x: 20, y: 97, secs: 0.5 }), ...says('Ahh! Now I am warm!', 'jump')],
+    },
+    b: {
+      bg: 'bg/bedroom', cast: [leo(18, 'leo-is/cold', 25), fr('mum'), ...hearts(3, 40)],
+      before: [night, sound('whoosh'), ...tell('mum', 'Oh! The window is open!')],
+      after: [go('mum', { x: 44, secs: 0.8 }), ...tell('mum', 'Come here! I have a big, warm hug for you!'), ...showHearts(3), ...says('Mmm! Don’t stop!', 'leo-is/happy')],
+    },
+    home: 'Open the fridge together and stand in front of it. Only when he says it does the door close, and he gets a hug.',
+  },
+  {
+    id: 'first', say: 'You first!', pic: 'icon/you',
+    a: {
+      bg: 'bg/playground', cast: [leo(), fr('tilly')],
+      before: tell('tilly', 'Look at the big slide! It is so high! Who goes down?'),
+      after: [...tell('tilly', 'Me? Okay! One, two, three! Wheee!', 'cheer'), sound('whoosh'), go('tilly', { x: 50, y: 97, secs: 0.8 }), ...tell('tilly', 'That was great! And now you!', 'cheer'), ...says('Yippee!', 'jump')],
+    },
+    b: {
+      bg: 'bg/cave', cast: [leo(), fr('taro'), off(at('sissi', 'people/sissi-cheer', 88, 24, 70, { z: 3 }))],
+      before: tell('taro', 'Hmm! It is dark in there! Who goes in?'),
+      after: [...tell('taro', 'Me? Of course! I am a big, strong tiger!'), show('sissi', 'top'), ...it('sissi', 'spider', 'Hello! Do you want a sweater?'), ...tell('taro', 'Aaah! Mummy!', 'wow'), go('taro', { x: 130, secs: 0.6 })],
+    },
+    home: 'At every door today: stand still, bow, and wait. When he says it, go through like a king.',
+  },
+  {
+    id: 'bless', say: 'Bless you!', pic: 'people/ella-wow',
+    a: {
+      bg: 'bg/desert', cast: [leo(20), fr('ella')],
+      before: tell('ella', 'My long nose! It tickles! Ah! Ah! Ah! Tschoo!', 'wow'),
+      after: [...tell('ella', 'Thank you! You are so nice! Oh! Here comes one more! Ah! Ah! Tschoo!', 'wow'), sound('whoosh'), go('leo', { x: -40, y: 40, secs: 0.7 }), ...tell('ella', 'Oops! Where are you?')],
+    },
+    b: {
+      bg: 'bg/library', cast: [leo(), fr('kobi')],
+      before: tell('kobi', 'Shh! The books are sleeping! Ah! Ah! Tschoo!', 'wow'),
+      after: [...tell('kobi', 'Shh! Thank you! Oh no! Now they are all awake!', 'wow'), ...says('Good morning, books!', 'wave')],
+    },
+    home: 'Sneeze like an elephant, a mouse and a lion. After every sneeze he says it, and you say: "Thank you!"',
+  },
+  {
+    id: 'made', say: 'Look what I made!', pic: 'prop/snowman',
+    a: {
+      bg: 'bg/snow', cast: [leo(18, 'leo-do/snowman', 27), fr('zuri'), off(at('snowman', 'prop/snowman', 52, 28, 97))],
+      before: tell('zuri', 'Brrr! What are you doing there in the snow?'),
+      after: [look('leo', 'point'), show('snowman'), ...tell('zuri', 'Wow! He looks real!', 'cheer'), ...it('snowman', 'dad', 'Hello! Can I have your hat, please?'), ...tell('zuri', 'Aaah! He can talk!', 'wow')],
+    },
+    b: {
+      bg: 'bg/livingroom', cast: [leo(18, 'leo-do/play', 25), fr('dad'), off(at('tower', 'film/tower', 50, 28, 97))],
+      before: tell('dad', 'It is so quiet here! What are you doing?'),
+      after: [look('leo', 'point'), show('tower'), ...tell('dad', 'A tower! It is bigger than me! Did you do that alone?'), ...says('Yes! It is a hotel for ants!', 'jump')],
+    },
+    home: 'Hang up one picture or keep one tower today. He shows it to everybody who comes in, with these words.',
+  },
+  {
+    id: 'accident', say: 'It was an accident!', pic: 'film/milk2',
+    a: {
+      bg: 'bg/kitchen', cast: [leo(), fr('mum'), at('milk', 'film/milk2', 50, 24, 97), off(at('luna', 'people/luna-stand', 34, 20, 97))],
+      before: tell('mum', 'Oh! The milk! What happened here?'),
+      after: [...tell('mum', 'Don’t worry! We can clean it together!'), show('luna', 'left'), ...it('luna', 'cat', 'Stop! Don’t clean it! Slurp! Slurp!'), hide('milk'), ...says('Thank you, Luna!', 'jump')],
+    },
+    b: {
+      bg: 'bg/livingroom', cast: [leo(), fr('nana'), at('vase', 'prop/vase', 56, 17, 97), off(at('ball', 'sticker/ball', 44, 12, 97))],
+      before: [show('ball', 'left'), sound('crack'), hide('vase'), ...tell('nana', 'Crash! What was that? My vase!')],
+      after: [...tell('nana', 'Really? Come here! I will tell you a secret! I never liked that vase!'), look('nana', 'laugh'), ...says('Ha ha! Sorry, Nana!', 'jump')],
+    },
+    home: 'Things fall down every day. First you say it yourself: "Oops! It was an accident!" Then you clean it together.',
+  },
+  {
+    id: 'later', say: 'See you later!', pic: 'people/coco-cheer',
+    a: {
+      bg: 'bg/lake', cast: [leo(), fr('coco')],
+      before: tell('coco', 'I must go home! My bath is ready!'),
+      after: [...tell('coco', 'See you later, alligator! Now you say: In a while, crocodile!', 'cheer'), ...says('In a while, crocodile!', 'wave'), go('coco', { x: 130, secs: 1 })],
+    },
+    b: {
+      bg: 'bg/busstop', cast: [leo(16, 'leo-do/bye', 25), fr('dad'), at('bus', 'sticker/bus', 50, 32, 90, { z: 3 }), off(at('bag', 'prop/lunch-green', 50, 13, 97))],
+      before: tell('dad', 'Here is your bus! Have a nice day at school!'),
+      after: [...tell('dad', 'Bye, bye! Oh! Wait! Your lunch box!'), show('bag', 'right'), ...says('Thank you, Papa! See you later! Again!', 'wave')],
+    },
+    home: 'The rhyme is for every goodbye: "See you later, alligator!" "In a while, crocodile!"',
+  },
+  {
+    id: 'course', say: 'Of course!', pic: 'icon/yes',
+    a: {
+      bg: 'bg/garden', cast: [leo(), fr('lolly'), at('cookies', 'food/cookies', 48, 20, 97), ...many(3, (i) => off(at(`bunny${i}`, 'sticker/bunny', 38 + i * 12, 13, 97, { z: 7 })))],
+      before: tell('lolly', 'Mmm! Cookies! Can I have one, please?'),
+      after: [...tell('lolly', 'Thank you! And can my sisters have one, too?', 'cheer'), show('bunny0'), show('bunny1'), show('bunny2'), hide('cookies'), ...says('Oh! So many sisters!', 'leo-is/laugh')],
+    },
+    b: {
+      bg: 'bg/palace', cast: [leo(), fr('rory'), off(at('crown', 'sticker/crown', 16, 14, 52, { z: 8 }))],
+      before: tell('rory', 'My crown is on the lamp! Can you help me, please?'),
+      after: [look('leo', 'leo-do/climb'), sound('whoosh'), wait(700), look('leo', 'jump'), show('crown', 'top'), ...tell('rory', 'Bravo! You look like a king! Keep it for one day!', 'cheer')],
+    },
+    home: 'Ask him for small favours all day: "Can you bring me the spoon, please?" He answers like a gentleman.',
+  },
+  {
+    id: 'favourite', say: 'This is my favourite!', pic: 'sticker/teddy',
+    a: {
+      bg: 'bg/classroom', cast: [leo(), fr('rosie'), at('car', 'sticker/car', 40, 13, 97), at('train', 'sticker/train', 54, 14, 97), at('teddy', 'sticker/teddy', 67, 15, 97)],
+      before: tell('rosie', 'So many toys! Tell us! Which one do you love?'),
+      after: [go('teddy', { x: 27, size: 18, secs: 0.6 }), ...it('teddy', 'bear', 'And you are my favourite boy!'), ...tell('rosie', 'Oh! How sweet!')],
+    },
+    b: {
+      bg: 'bg/bakery', cast: [leo(), fr('pippo'), at('pizza', 'food/pizza', 38, 16, 97), at('soup', 'food/soup', 52, 16, 97), at('cake', 'prop/bigcake', 67, 19, 97)],
+      before: tell('pippo', 'Pizza! Soup! Or this very, very big cake?'),
+      after: [go('cake', { x: 34, size: 27, secs: 0.6 }), ...tell('pippo', 'All of it? Okay! But one piece is for me!', 'wow'), ...says('Yummy!', 'leo-is/happy')],
+    },
+    home: 'Before going to sleep: his favourite toy, your favourite song, his favourite moment of the day.',
+  },
+  {
+    id: 'called', say: 'What is this called?', pic: 'icon/what',
+    a: {
+      bg: 'bg/farm', cast: [leo(), fr('nana'), off(at('tree', 'food/broccoli', 50, 20, 97))],
+      before: [...tell('nana', 'I have something from my garden! Look!'), show('tree')],
+      after: [...tell('nana', 'This is broccoli! It is a little tree that you can eat!'), ...says('Yum! Now I am a giraffe!', 'jump')],
+    },
+    b: {
+      bg: 'bg/witchkitchen', cast: [leo(), fr('wilma'), off(at('pet', 'monster/green', 52, 20, 97))],
+      before: [...tell('wilma', 'Hee, hee! Do you want to see my pet?', 'cheer'), show('pet')],
+      after: [...tell('wilma', 'Hmm! I don’t know! I made it yesterday! Its name is Bob!'), ...it('pet', 'monster', 'Hello! I am Bob!'), ...says('Hello, Bob!', 'wave')],
+    },
+    home: 'His most important question of all: with it he learns new words by himself, wherever he is. Answer it every time.',
+  },
+  {
+    id: 'sleep', say: 'Sleep well!', pic: 'icon/night',
+    a: {
+      bg: 'bg/nighttent', cast: [leo(), fr('bruno')],
+      before: tell('bruno', 'Yaaawn! Winter is coming! I will sleep until spring!'),
+      after: [...tell('bruno', 'Thank you! See you in three months!', 'cheer'), sound('snore'), ...says('Three months? And who eats his breakfast?', 'leo-is/laugh')],
+    },
+    b: {
+      bg: 'bg/gianthouse', cast: [leo(), fr('hugo', 82)],
+      before: tell('hugo', 'I am so tired! I played with you all day!'),
+      after: [...tell('hugo', 'You, too, my little friend!'), look('hugo', 'people/hugo-sleep'), sound('snore'), ...says('Shh! Good night, Hugo!', 'leo-do/quiet')],
+    },
+    home: 'Every evening, every teddy gets it, one after the other. And at the very end, you.',
   },
 ];
 

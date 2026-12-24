@@ -102,7 +102,7 @@ function place(world: World, cards: Card[]): Actor[] {
     const spot = free[home].splice(rnd(free[home].length), 1)[0];
     // side by side, big ones shrink a little and stand behind, so none hides another
     // groups and thought bubbles have small parts: alone they may be bigger
-    const lone = cards.length === 1 && /^(trio|likes|like|yuck|can|cant|pos|big|small|duo|have|many|near|far|shadow|was|now|will|ate|saw|went|why|step):/.test(t.art) ? 27 : undefined;
+    const lone = cards.length === 1 && /^(trio|likes|like|yuck|can|cant|pos|big|small|duo|have|many|near|far|shadow|was|now|will|ate|saw|went|why|step|want|lets|ask|morn|noon|night|of|there|than|best|but|no|must|when|did|didnt|soon):/.test(t.art) ? 27 : undefined;
     const size = Math.min(lone ?? t.size ?? spot.size, cards.length > 1 ? 24 : 99);
     return { id: t.name, art: t.art, x: size > 24 ? 50 : spot.x, y: lone ? 98 : spot.y, size, motion: spot.motion ?? t.motion, z: size > 18 && cards.length > 1 ? 2 : 3 };
   });
@@ -408,7 +408,8 @@ export function practiceLines(day: Day): [string, Voice][] {
     if (!f || f.includes('find')) out.push([c.thing!.find ?? MUM.find(n), H]);
     if (f?.includes('catch')) out.push([MUM.catch(n), H]);
     if (f?.includes('snap')) out.push([MUM.snap(n), H]);
-    out.push([fixLine(c), H], [c.ask, H], [sentence(c.s), K], [n, 'hoot']);
+    if (!f || f.includes('judge')) out.push([fixLine(c), H]);
+    out.push([c.ask, H], [sentence(c.s), K], [n, 'hoot']);
   }
   return out;
 }

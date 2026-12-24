@@ -348,6 +348,166 @@ export const MOVES: Record<string, Moves> = {
       [tell('And now, dance like you!'), go('leo-do/dance', 'fast', 8), it('I_can:doing@icon/yes speak:doing@owl/talk English:thing@sticker/book', 'Now tell everybody! Very, very loud!')],
     ],
   },
+  d41: {
+    name: 'Three wishes', intro: 'You have three wishes! But you must do them!', end: 'Puh! Now my magic is all gone! Thank you, my friend!',
+    rounds: [
+      [it('I:who@icon/me want_to:doing@icon/want fly:doing@leo-do/fly', 'What do you want to do?', 'want:leo-do/fly'), tell('Abracadabra! Arms out! Fly!'), go('leo-as/bird', 'sway')],
+      [it('I:who@icon/me want_to_be:doing@icon/want a:small lion:thing@lion', 'And what do you want to be?', 'want:sticker/lion'), tell('Abracadabra! You are a lion! Roar!'), go('leo-as/lion', 'stomp')],
+      [any('I:who@icon/me want_to:doing@icon/want dance:doing@leo-do/dance', 'And now your own wish! What do you want to do?'), tell('Abracadabra! Your wish comes true! Do it!'), go('icon/want', 'hop', 8)],
+    ],
+  },
+  d42: {
+    name: 'Get somebody, and play!', intro: 'Playing alone is boring! Let’s get somebody!', end: 'That was great! I am not bored now!',
+    rounds: [
+      [tell('Run! Get somebody! Take a hand, and come back!'), hunt('leo-do/pull', 18), it('Let’s:who@icon/idea dance:doing@leo-do/dance', 'Are you two? Good! What can we do?', 'lets:leo-do/dance'), tell('Yes! Dance together!'), go('leo-do/dance')],
+      [it('Let’s:who@icon/idea jump:doing@leo-do/jump', 'More, more! What can we do now?', 'lets:leo-do/jump'), tell('Hold hands, and jump! Hop, hop, hop!'), go('leo-do/jump')],
+      [any('Let’s:who@icon/idea sing:doing@leo-do/sing a_song:thing@icon/note', 'And now your own idea! What can we do?'), tell('Good idea! Do it together!'), go('icon/idea', 'sway', 8)],
+    ],
+  },
+  d43: {
+    name: 'Yes? Then show me!', intro: 'I ask you a question. Say yes, or no! And then you show me!', end: 'You are a real little monster! My friend!',
+    rounds: [
+      [any('Yes,:ask@icon/yes I:who@icon/me do:doing', 'Do you like dancing?', 'leo-do/dance'), tell('Then show me! Dance!'), go('leo-do/dance')],
+      [any('Yes,:ask@icon/yes I:who@icon/me do:doing', 'Do you walk like a monster?', 'monster/green'), tell('Show me! Big feet! Big arms! Grrr!'), go('leo-as/giant', 'stomp', 7)],
+      [any('No,:ask@icon/no I:who@icon/me don’t:doing', 'Do you snore?', 'icon/zzz'), tell('Show me! Lie down, and snore! Chrrr!'), go('leo-do/sleep', 'still', 6)],
+    ],
+  },
+  d44: {
+    name: 'One day in one minute', intro: 'We play a whole day! Quick, quick! My clock is running!', end: 'Good night! And cock-a-doodle-doo! Good morning!',
+    rounds: [
+      [tell('It is morning! Wake up! Stretch!'), go('leo-do/wakeup', 'grow', 5), tell('Brush your teeth! Quick, quick!'), go('leo-do/brush', 'fast', 5), it('Every_morning,:where@icon/morning I:who@icon/me brush:doing@leo-do/brush my:small teeth:thing@cure/toothbrush', 'What do you do every morning?', 'morn:leo-do/brush')],
+      [tell('Now it is day! Run to school!'), go('leo-do/run', 'fast', 5), tell('Play outside! Kick the ball!'), go('leo-do/kick', 'hop', 5), any('Every_day,:where@icon/sun I:who@icon/me play:doing@leo-do/kick outside:where@sticker/tree', 'What do you do every day?', 'noon:leo-do/kick')],
+      [tell('It is night! Wash your face!'), go('leo-do/wash', 'sway', 5), tell('Go to bed! Shh! Close your eyes!'), go('leo-do/sleep', 'still', 5), any('Every_night,:where@icon/night I:who@icon/me hug:doing@leo-do/hug my:small teddy:thing@teddy', 'What do you do every night?', 'night:leo-do/hug')],
+    ],
+  },
+  d45: {
+    name: 'You are the telephone!', intro: 'Oh no! My telephones are broken! You are my telephone now! You can run!', end: 'Thank you! You are the fastest telephone in the sea!',
+    rounds: [
+      [tell('Run to somebody! Say: Hello! How are you? And come back!'), hunt('leo-do/run', 18), any('I_am_fine,:desc@leo-is/happy thank_you:small@icon/please', 'And? What did they say?')],
+      [tell('Run again! Ask them: Do you like fish?'), hunt('sticker/fish', 18), any('Yes,:ask@icon/yes I:who@icon/me do:doing', 'What did they say? Yes, or no?')],
+      [tell('Last call! Give somebody a big hug! It is from me, with eight arms!'), hunt('leo-do/hug', 16), any('Thank_you,:ask@icon/please Otto:who@people/otto-stand', 'Hee hee! What did they say?', 'people/otto-cheer')],
+    ],
+  },
+  d46: {
+    name: 'You are my eyes!', intro: 'My eyes are bad! Please run, look, and tell me! You are my eyes!', end: 'Now I can see your house in my head! Thank you!',
+    rounds: [
+      [tell('Run to the kitchen! Count the chairs! And come back!'), hunt('home/chair', 16), any('There_are:ask@icon/there four:desc@many;4|icon/dot chairs:who@home/chair', 'How many chairs are there?', 'home/chair')],
+      [tell('Look under your bed! What is there?'), hunt('home/bed', 16), any('There_is:ask@icon/there a:small sock:who@wash/sock', 'And? What is there under the bed?', 'home/bed')],
+      [tell('Now dig like me! Dig, dig, dig!'), go('leo-do/dig', 'fast'), any('There_is:ask@icon/there a:small cow:who@cow', 'You are out! Look around! What is there?')],
+    ],
+  },
+  d47: {
+    name: 'Look, run, tell!', intro: 'I want to paint your family! But I can’t see them! Run and look for me!', end: 'Thank you! Now I can paint them! Oh, how beautiful!',
+    rounds: [
+      [tell('Run to somebody! Look at the hair! Then come back!'), hunt('people/mum-stand', 16), any('She:who@people/mum-stand has:doing long_hair:thing@who/w1', 'Tell me! What does the hair look like?', 'people/mum-stand')],
+      [tell('Run again! What does he wear? What does she wear? Look well!'), hunt('people/dad-stand', 16), any('He:who@people/dad-stand has:doing a:small blue:desc@icon/blue shirt:thing@paint/shirt-blue', 'What did you see? Tell me!', 'people/dad-stand')],
+      [tell('Now you have very long hair! Swing it! Left! Right!'), go('leo-as/blond', 'sway'), it('I:who@icon/me have:doing long_hair:thing@leo-as/blond', 'Oh! How beautiful! What do you have?', 'leo-as/blond')],
+    ],
+  },
+  d48: {
+    name: 'The little magpie', intro: 'Today you are a magpie! Fly, and bring me something! But ask first!', end: 'You are a very good bird! Now bring everything back, please!',
+    rounds: [
+      [tell('Fly to Mum! Bring me something that is hers!'), hunt('leo-as/bird', 18), any('This_is:small@icon/this Mama’s:who@people/mum-stand bag:thing@prop/handbag', 'Oh! What is it? Whose is it?')],
+      [tell('Now bring me something that is Dad’s! Something big!'), hunt('leo-as/bird', 18), any('This_is:small@icon/this Papa’s:who@people/dad-stand shoe:thing@home/shoe', 'Ha ha! What is it? Whose is it?')],
+      [tell('And now, fly over the trees! Up, and down!'), go('leo-as/bird', 'sway', 7), it('I_am:doing a:small bird:thing@bird', 'Look at you! What are you?', 'leo-as/bird')],
+    ],
+  },
+  d49: {
+    name: 'Faster than a snail', intro: 'I am the fastest snail in the world! Can you be faster than me? Let’s see!', end: 'Okay, okay! You are faster than me! But my house is nicer!',
+    rounds: [
+      [tell('Run on the spot! Faster than a dog! Faster than a car!'), go('leo-do/run', 'fast', 7), it('I:who@icon/me am:doing faster:desc@icon/more than:small a:small snail:thing@snail', 'Puh! Who is faster? You, or me?', 'than:fast|leo-do/run|sticker/snail')],
+      [tell('Stretch! You are taller than a giraffe! Up, up, up!'), go('leo-do/stretch', 'grow', 6), it('I:who@icon/me am:doing taller:desc@icon/more than:small a:small giraffe:thing@giraffe', 'Wow! Are you tall? Tell me!', 'sticker/giraffe')],
+      [tell('And now the hardest race! Go very, very slow! Slower than a snail!'), go('leo-do/tiptoe', 'slow', 8), it('I:who@icon/me am:doing slower:desc@icon/more than:small a:small snail:thing@snail', 'Oh no! I was first! What are you?', 'than:slow|leo-do/tiptoe|sticker/snail')],
+    ],
+  },
+  d50: {
+    name: 'World champion', intro: 'The king is looking for the best jumper in the world! Is it you?', end: 'You are the best! Here is my crown! It is a little bit too big for you!',
+    rounds: [
+      [tell('Jump! Higher! Higher! The highest jump in the world!'), go('leo-do/jump', 'fast'), it('I:who@icon/me am:doing the:small best:desc@crown', 'Unbelievable! Who is the best?', 'leo-do/medal')],
+      [tell('Roar! Louder than me! One, two, three, roar!'), go('leo-as/lion', 'stomp', 6), it('I:who@icon/me am:doing the:small loudest:desc@crown', 'My ears! My poor ears! Who is the loudest?', 'leo-as/lion')],
+      [tell('Now walk like a king! Slowly! Wave to the people!'), go('people/leo-wave', 'slow', 7), it('I:who@icon/me am:doing the:small king:thing@crown', 'Hello, hello! And who are you?', 'sticker/crown')],
+    ],
+  },
+  d51: {
+    name: 'The fashion show', intro: 'I need a model! You! Come, and show me some clothes! But they are a little bit funny!', end: 'What a show! Now bring back the shoes, please!',
+    rounds: [
+      [tell('Run! Get Papa’s shoes, and put them on!'), hunt('home/shoe', 20), it('The:small shoes:thing@home/shoe are:doing too:small@icon/much big:desc@elephant', 'Oh! Look at your feet! How are the shoes?', 'leo-too/shoes')],
+      [tell('Now walk like a model! Slowly! Slowly! Don’t fall!'), go('leo-too/shoes', 'slow', 8), it('I:who@icon/me can’t:small@icon/no run:doing@leo-do/run', 'Hurry up! Can you run?', 'cant:leo-do/run')],
+      [tell('Boom! Boom! The music is so loud! Cover your ears, and stomp!'), go('leo-too/music', 'stomp', 6), it('The:small music:thing@prop/speaker is:doing too:small@icon/much loud:desc@icon/loud', 'What? What? I can’t hear you! What is wrong?', 'leo-too/music')],
+    ],
+  },
+  d52: {
+    name: 'Yes, but no!', intro: 'I am Sid! And Sam is here, too! We play a game: yes, but no!', end: 'Super! I like you! And Sam likes you, too!',
+    rounds: [
+      [tell('You can jump, but you can’t laugh! Look at me! Jump!'), go('leo-do/jump', 'fast', 8), it('I:who@icon/me can:small@icon/yes jump,:doing@leo-do/jump but:small@icon/but I:who@icon/me can’t:small@icon/no laugh:doing@leo-is/laugh', 'Did you laugh? What can you do? And what can’t you do?', 'but:leo-do/jump|leo-is/laugh')],
+      [tell('Now you can dance, but your feet can’t move! Only your arms!'), go('leo-do/dance', 'sway', 8), it('I:who@icon/me can:small@icon/yes dance,:doing@leo-do/dance but:small@icon/but I:who@icon/me can’t:small@icon/no walk:doing@people/leo-walk1', 'Ha ha! What can you do? And what can’t you do?', 'but:leo-do/dance|people/leo-walk1')],
+      [tell('And now run, and touch something that you like!'), hunt('leo-do/touch', 16), any('I:who@icon/me like:doing@icon/heart my:small bed,:thing@home/bed but:small@icon/but I:who@icon/me don’t_like:doing@icon/no spiders:thing@spider', 'What do you like? And what don’t you like?', 'but:home/bed|sticker/spider')],
+    ],
+  },
+  d53: {
+    name: 'You are the boss', intro: 'I am very big, but today you are the boss! Tell me what I must do!', end: 'Yes, boss! Good night, boss!',
+    rounds: [
+      [tell('Boom, boom, boom! I am running in my house! Run with me!'), go('leo-do/run', 'stomp', 6), it('Don’t:ask@icon/dont run:doing@leo-do/run', 'Oh! The cups are falling! What do you say to me?', 'no:leo-do/run')],
+      [tell('Now I am singing and dancing! Dance with me!'), go('leo-do/dance', 'fast', 7), freeze(4), it('Don’t:ask@icon/dont move:doing@leo-do/freeze', 'Shh! There is a bird on my nose! What do you say to me?', 'no:leo-do/dance')],
+      [tell('Now walk on your toes! The little mouse is sleeping!'), go('leo-do/tiptoe', 'sneak', 8), it('You:who@icon/you must:small@icon/must be:doing quiet:desc@leo-do/quiet', 'And what must I do?', 'must:leo-do/quiet')],
+    ],
+  },
+  d54: {
+    name: 'The weather walk', intro: 'Come outside with me! I make the weather, and you walk!', end: 'What a walk! Rain, wind and snow! And you are not wet at all!',
+    rounds: [
+      [tell('Drip, drop! It is raining! Jump from puddle to puddle!'), go('leo-do/puddle', 'hop', 7), it('When:ask@icon/when it_rains,:where@icon/rain I:who@icon/me jump:doing@leo-do/puddle', 'What do you do when it rains?', 'when:rain|leo-do/puddle')],
+      [tell('Whoosh! So much wind! Walk against the wind! Hold your hat!'), go('leo-do/wind', 'slow', 8), it('When:ask@icon/when it_is_windy,:where@icon/wind I:who@icon/me hold:doing my:small hat:thing@hat', 'What do you do when it is windy?', 'when:wind|leo-do/wind')],
+      [tell('Snow! Snow! Throw snowballs! Left, right, left, right!'), go('leo-do/throw', 'fast', 7), it('When:ask@icon/when it_snows,:where@icon/snow I:who@icon/me throw:doing@leo-do/throw snowballs:thing@prop/snowball', 'What do you do when it snows?', 'when:snow|leo-do/throw')],
+    ],
+  },
+  d55: {
+    name: 'Walk like a mummy', intro: 'Do you want to be a mummy? I will show you! It is easy!', end: 'You are a very good mummy! Now you can sleep for one thousand years!',
+    rounds: [
+      [tell('Arms up! Don’t bend your legs! Step! Step! Step!'), go('leo-do/mummy', 'march', 8), it('I:who@icon/me am:doing a:small mummy:thing@people/tut-stand', 'Aaah! Who are you?', 'leo-do/mummy')],
+      [tell('Now walk to your mummy, or your daddy! And give them a big hug!'), hunt('leo-do/hug', 18), any('This_is:small@icon/this my:small mummy:who@people/mum-stand', 'Oh! How nice! Who is it?', 'leo-do/hug')],
+      [tell('Now lie down! Don’t move! You are one thousand years old!'), go('leo-do/sleep', 'still', 7), it('I:who@icon/me must:small@icon/must sleep,:doing@leo-do/sleep but:small@icon/but I:who@icon/me want_to:small@icon/want play:doing@leo-do/play', 'Hey! Mummy! Do you want to sleep?', 'but:leo-do/sleep|leo-do/play')],
+    ],
+  },
+  d56: {
+    name: 'The detective is watching', intro: 'I see everything! Do what I say, and then I have some questions!', end: 'You always say the truth! You can be my partner!',
+    rounds: [
+      [tell('Hop like a frog! Hop, hop, hop! I am watching!'), go('leo-as/frog', 'hop', 7), it('Yes,:ask@icon/yes I:who@icon/me did:doing', 'Hmm! I have a question! Did you hop?', 'can:leo-as/frog')],
+      [tell('Now walk very quietly! Don’t sing! Don’t dance!'), go('leo-do/tiptoe', 'sneak', 7), it('No,:ask@icon/no I:who@icon/me didn’t:doing', 'Hmm! Did you dance?', 'cant:leo-do/dance')],
+      [tell('Look for something very small, and bring it to me!'), hunt('leo-do/lens', 18), any('I:who@icon/me found:doing@leo-do/lens a:small little:desc car:thing@car', 'Aha! What did you find?', 'leo-do/lens')],
+    ],
+  },
+  d57: {
+    name: 'You are the star', intro: 'Darling! We need you in our film! Are you ready? Camera!', end: 'Cut! Fantastic! You are a star, darling!',
+    rounds: [
+      [tell('Action! Run in slow motion! Very, very, very slowly!'), go('leo-do/run', 'slow', 8), it('I:who@icon/me am_going_to:ask@icon/soon win:doing@leo-do/medal', 'Cut! What is going to happen?', 'soon:leo-do/medal')],
+      [tell('Action! You are on the ice! Whoa! Whoa! Don’t fall!'), go('film/slip', 'sway', 7), it('I:who@icon/me am_going_to:ask@icon/soon fall:doing@film/slip2', 'Cut! Oh no! What is going to happen?', 'soon:film/slip')],
+      [tell('Action! A dinosaur is coming! Make yourself very, very small!'), go('leo-do/hide', 'still', 6), it('It:who@icon/this is_going_to:ask@icon/soon eat:doing@leo-do/eat me:thing@icon/me', 'Cut! What is the dinosaur going to do?', 'soon:people/dina-cheer')],
+    ],
+  },
+  d58: {
+    name: 'You are the cake', intro: 'Hee, hee! Today I bake a cake! And the cake is you!', end: 'Mmm! You smell so good! May I have a little piece?',
+    rounds: [
+      [tell('First, you are an egg! Make yourself small and round! Don’t move!'), go('leo-do/small', 'still', 6), it('First,:where@icon/first I:who@icon/me am:doing an:small egg:thing@food/egg', 'What are you?', 'step:1|food/egg')],
+      [tell('Then, I mix you! Round and round and round!'), go('leo-do/spin', 'spin', 6), it('Then:where@icon/then you:who@icon/you mix:doing@leo-do/mix me:thing@icon/me', 'Phew! And what do I do then?', 'step:2|leo-do/mix')],
+      [tell('And last, you are in the oven! It is warm! You grow, and grow, and grow!'), go('leo-do/stretch', 'grow', 8), it('Now I:who@icon/me am:doing a:small cake:thing@cake', 'Ding! Ready! What are you now?', 'step:3|food/cake')],
+    ],
+  },
+  d59: {
+    name: 'Find a thing that…', intro: 'My feet are wet, and I am lazy! Can you find some things for me?', end: 'So many good things! You can always come over my bridge!',
+    rounds: [
+      [tell('Find a thing that you can sit on! Quick! Sit down!'), hunt('leo-do/sit', 18), any('It:who@icon/this is:doing a:small thing:thing@home/chair that:small@icon/that you:who@icon/you can:small sit_on:doing@leo-do/sit', 'What is it? Tell me!', 'home/chair')],
+      [tell('Now be an animal that can jump! Go, go, go!'), go('leo-as/frog', 'hop', 7), it('I:who@icon/me am:doing an:small animal:thing@icon/animal that:small@icon/that can:small jump:doing@leo-do/jump', 'What are you?', 'leo-as/frog')],
+      [tell('Find a thing that is very soft! Soft like my hair!'), hunt('leo-do/hug', 18), any('It:who@icon/this is:doing a:small thing:thing@wash/pillow that:small@icon/that is:doing very:small soft:desc', 'Ooh! What is it?', 'wash/pillow')],
+    ],
+  },
+  d60: {
+    name: 'The big dance', intro: 'Sixty days! Now everybody dances with us! Music!', end: 'Ladies and gentlemen! The star of the day! Hip, hip, hooray!',
+    rounds: [
+      [tell('Dance! Show me your best dance! Louder! Faster!'), go('leo-do/dance', 'spin', 9), it('I:who@icon/me can:small@icon/yes dance:doing@leo-do/dance', 'Wow! What can you do?', 'leo-do/dance')],
+      [tell('Run, and get everybody! Mum, Dad, teddy! They must dance, too!'), hunt('people/mum-stand', 20), any('This_is:small@icon/this my:small family:who@people/dad-stand and:small we:who@icon/we are:doing dancing:doing@leo-do/dance', 'Oh! So many guests! Who is it?', 'people/dad-stand')],
+      [tell('And now you are on the stage! Wave! Turn around! And bow!'), go('people/leo-wave', 'grow', 7), it('I:who@icon/me can:small@icon/yes speak:doing@leo-do/host English:thing@icon/star', 'Ladies and gentlemen! What can he do?', 'leo-do/host')],
+    ],
+  },
 };
 
 /** the days in between keep their own active game */

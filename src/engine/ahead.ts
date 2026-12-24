@@ -44,6 +44,6 @@ export function lessonAhead(day: Day, now: unknown[], rest: unknown[]) {
   const every = [art.filter((k) => k.startsWith('owl/')), ['leo-do/stretch', 'leo-do/medal', 'leo-do/sleep'], L, PRAISE, CHEER, SPELL];
   const lines = [...practiceLines(day), ...gameLines(day), ...moreLines(day), ...moveLines(day)].flatMap(([t, v]) => clip(t, v));
   // things that stand in the code of the games and not in a lesson (ship, treasure chest, paint pots); once fetched they stay
-  const things = [...art.filter((k) => /^(prop|train)\/|^paint\/(pot|fish)-/.test(k)), 'sticker/bush', 'face/blank', 'kids/sam-happy', 'kids/zoe-happy'];
+  const things = [...art.filter((k) => /^(prop|train)\/|^paint\/(pot|fish)-/.test(k)), 'sticker/bush', 'sticker/crown', 'people/gogo-cheer', 'people/muffin-talk', 'face/blank', 'kids/sam-happy', 'kids/zoe-happy'];
   keep([...[...now, ...every, ...rest, day, MOVES[day.id]].flatMap(filesOf), ...lines, ...filesOf(things)]);
 }

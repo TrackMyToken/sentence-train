@@ -112,3 +112,27 @@ export function Mic({ onSaid, help, replay = true, secs = 9, disabled }: { onSai
     </motion.button>
   );
 }
+
+/**
+ * One short sentence, and something happens at once: a door opens, a friend answers.
+ * When nothing comes, `help` shows it and he tries once more; then the game goes on in any case.
+ */
+export function useQuick() {
+  const [ear, setEar] = useState<Ear>(null);
+  const [level, setLevel] = useState(0);
+  const ctl = useRef<EarCtl>({});
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; letGo(ctl.current); }; }, []);
+  const hear = async (help?: () => Promise<unknown>, think = 5000): Promise<Said> => {
+    for (let turn = 0; ; turn++) {
+      const said = await hearChild(think, setEar, setLevel, (ctl.current = {}), true);
+      if (!live.current || said === 'skip') return 'skip';
+      if (said === 'off') await wait(2600);
+      setEar(null);
+      if (said !== 'quiet' || turn || !live.current) return said;
+      await help?.();
+      if (!live.current) return 'skip';
+    }
+  };
+  return { ear, level, hear };
+}

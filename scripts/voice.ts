@@ -95,6 +95,26 @@ const SHAPE: Record<Voice, string> = {
   zebra: shape(0.98, 0.98), // Doctor Zuri
   beaver: shape(1.3, 1.18), // Benny, much too fast
   dragon: shape(1.15, 0.98), // Drago, a very small dragon
+  genie: `${shape(0.82, 1.06)}aecho=0.8:0.55:45:0.28,`, // Jojo, a voice out of a lamp
+  gorilla: shape(0.72, 0.95), // Gogo, bored
+  monster: shape(1.18, 0.9), // Muffin, small and soft
+  rooster: shape(1.27, 1.14), // Rudi, always loud
+  octopus: shape(0.95, 1.08), // Otto, on eight telephones
+  mole: shape(0.87, 0.92), // Molly
+  poodle: shape(1.13, 1.04), // Poppy
+  magpie: shape(1.36, 1.14), // Maggie
+  snail: shape(1.21, 0.85), // Zippy: he talks slowly, too
+  lion: shape(0.76, 0.9), // King Rory
+  spider: shape(1.09, 0.95), // Sissi
+  snake: shape(0.98, 0.92), // Sid
+  snake2: shape(1.31, 1.0), // Sam, the other head
+  giant: `${shape(0.65, 0.94)}aecho=0.8:0.6:55:0.25,`, // Hugo, in a very big house
+  cloud: shape(1.12, 0.88), // Puffy, light and soft
+  mummy: shape(1.4, 0.98), // Tut, a small one
+  hound: shape(0.8, 1.0), // Inspector Biscuit
+  llama: shape(1.05, 1.12), // Lala, always in a hurry
+  witch: shape(1.2, 0.97), // Wilma
+  troll: shape(0.7, 0.93), // Boris
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };
@@ -146,6 +166,8 @@ const tmp = join(tmpdir(), 'sentence-train-voice');
 mkdirSync(tmp, { recursive: true });
 const run = promisify(execFile);
 const todo = lines.map(([text, v]) => ({ text, v, key: keyOf(text, v) })).filter(({ key }) => force || !existsSync(join(OUT, `${key}.m4a`)));
+// only look: how many clips are still missing?
+if (args.includes('--count')) { console.log(`lines: ${lines.length} | still to record: ${todo.length}`); todo.slice(0, 12).forEach((t) => console.log(`  ${t.v}: ${t.text}`)); process.exit(0); }
 let made = 0;
 async function recordOne({ text, v, key }: { text: string; v: Voice; key: string }) {
   const aiff = join(tmp, `${key}.aiff`), part = join(tmp, `${key}.m4a`);

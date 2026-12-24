@@ -60,7 +60,8 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero' | 'raccoon' | 'mouse' | 'fox' | 'frog' | 'alien' | 'duck' | 'robot' | 'hippo' | 'otter' | 'turtle' | 'koala' | 'dino' | 'penguin' | 'panda' | 'tiger' | 'giraffe' | 'mammoth' | 'camel' | 'ostrich' | 'cat' | 'hedgehog' | 'zebra' | 'beaver' | 'dragon';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero' | 'raccoon' | 'mouse' | 'fox' | 'frog' | 'alien' | 'duck' | 'robot' | 'hippo' | 'otter' | 'turtle' | 'koala' | 'dino' | 'penguin' | 'panda' | 'tiger' | 'giraffe' | 'mammoth' | 'camel' | 'ostrich' | 'cat' | 'hedgehog' | 'zebra' | 'beaver' | 'dragon'
+  | 'genie' | 'gorilla' | 'monster' | 'rooster' | 'octopus' | 'mole' | 'poodle' | 'magpie' | 'snail' | 'lion' | 'spider' | 'snake' | 'snake2' | 'giant' | 'cloud' | 'mummy' | 'hound' | 'llama' | 'witch' | 'troll';
 
 export interface Actor {
   id: string;
@@ -191,8 +192,63 @@ export type GameData =
   | { g: 'order'; rounds: Stop[][] }
   /** a storybook: choose who, where, what happened; then tell it */
   | { g: 'tale'; pages: Stop[][] }
-  | { g: 'party'; guests: { art: string; voice: Voice; turn: Turn }[] };
+  | { g: 'party'; guests: { art: string; voice: Voice; turn: Turn }[] }
+  /* ---- src/games/Together.tsx ---- */
+  /** he is the genie: rub the lamp, give the friends what they need for their wish; then his own wish comes true */
+  | { g: 'wish'; rounds: (Pick3 & { who: string; voice: Voice })[]; own: Stop[] }
+  /** the gorilla has an idea: throw him what they need; then the child has the ideas */
+  | { g: 'ideas'; rounds: (Pick3 & { doing: string })[]; own: Stop[] }
+  /** knock on the doors and ask, until a monster says yes; then the monsters ask him */
+  | { g: 'hotel'; rounds: { q: Sentence; card: string; pic: string; doors: { who: string; yes: boolean }[] }[]; asks: { q: Sentence; card: string; pic: string; who: string }[] }
+  /** turn the hand of the big clock to morning, day or night; then his own day, told and played back */
+  | { g: 'clock'; rounds: { s: Sentence; card: string; art: string; when: number }[]; own: Stop[][] }
+  /** the telephone rings: pick up, talk, hang up; then dial a number */
+  | { g: 'phone'; calls: Call[]; dial: Call & { name: string; number: number[] }; last: Call }
+  /** a round window on a long picture: is there a…? how many…? then tell what there is */
+  | { g: 'scope'; scenes: { bg: string[]; things: { art: string; n: number; s: Sentence }[]; asks: { s: Sentence; card: string; q: string; n: number; count: boolean }[] }[] }
+  /** clue after clue, tap everybody it fits; then he describes somebody himself */
+  | { g: 'guess'; faces: Face[]; rounds: { id: string; clues: { s: Sentence; card: string; fits: string[] }[] }[] }
+  /** the bird flies over the owners: drop the thing at the right moment; then say whose it is */
+  | { g: 'drop'; rounds: { s: Sentence; card: string; thing: string; owner: string; crowd: { name: string; art: string; voice: Voice }[] }[]; tell: Stop[] }
+  /** bet who is bigger, faster, taller; watch; say it */
+  | { g: 'contest'; rounds: { kind: Contest; q: string; two: Rival[]; win: number; s: Sentence; card: string }[] }
+  /** the crown goes to the biggest, the fastest, the loudest: try them, then put it on */
+  | { g: 'crown'; rounds: { q: string; kind: Contest; three: (Rival & { voice: Voice; noise: string })[]; win: number; s: Sentence; card: string }[] }
+  /* ---- src/games/Explain.tsx ---- */
+  /** the tailor: say what is wrong (too big, too short, too loud), then make it right */
+  | { g: 'fit'; rounds: Fit[] }
+  /** two heads that like different things; then what he likes and doesn't like */
+  | { g: 'heads'; rounds: { s: Sentence; card: string; /** two foods, and whose they are */ tray: (Thing & { sam: boolean })[] }[]; foods: Thing[]; says: Record<string, Sentence> }
+  /** past the sleeping giant: whisper every rule; at the end he may shout */
+  | { g: 'whisper'; rounds: Stop[] }
+  /** he makes the weather with his hands and his breath; then he tells what he does in it */
+  | { g: 'weather'; rounds: (Stop & { sky: Sky; wish: string })[]; asks: { sky: Sky; q: string; hint: Sentence }[] }
+  /** turn two wheels until they show the sentence, and the stone door opens */
+  | { g: 'lock'; rounds: { s: Sentence; card: string; wheels: { arts: string[]; right: number }[]; behind: { art: string; voice: Voice; says: string } }[]; last: Sentence }
+  /** ask everybody, look with the magnifying glass, find out who it was */
+  | { g: 'case'; cases: Case[] }
+  /** the film stops: what is going to happen? */
+  | { g: 'film'; rounds: { s: Sentence; card: string; before: string; after: string; answer: string; options: Thing[]; noise: 'crack' | 'pop' | 'whoosh' | 'yay' | 'flush' | 'oops' }[] }
+  /** cook with the hands: take, cut, wash, pour, mix, blow, wait, say it */
+  | { g: 'pot'; recipes: { q: string; steps: Step[]; art: string; ta: string }[]; own: (Thing & { card: string; /** the same step as the first, second and last one */ says: Sentence[] })[] }
+  /** clue after clue lays a plank on the bridge; then his own riddle */
+  | { g: 'riddle'; rounds: { card: string; clues: Sentence[]; guess: Sentence; answer: string; options: Thing[] }[]; own: (Stop & { guess: string })[] }
+  /** he is the host of the big show: he asks the guests, then the friends ask him */
+  | { g: 'show'; guests: { who: string; voice: Voice; asks: (Stop & { re: string })[] }[]; turns: { who: string; voice: Voice; turn: Turn }[] };
 export interface Thing { name: string; art: string }
+export type Sky = 'rain' | 'snow' | 'wind' | 'sun';
+/** something that can be done with the hands (or the breath, or the voice) */
+export type How = 'tap' | 'rub' | 'push' | 'hold' | 'stir' | 'blow' | 'wait' | 'say';
+export interface Fit { kind: 'hat' | 'scarf' | 'loud' | 'hot'; who: string; voice: Voice; s: Sentence; card: string; q: string; /** where the slider starts, and where it is right */ at: number; from: number; to: number; /** what the customer says while it is wrong */ low: string; high: string }
+export interface Step { s: Sentence; card: string; art: string; how: How; answer: string; options: Thing[] }
+/** tell = what happened; stain = what only the magnifying glass shows; guilty = which of the suspects */
+export interface Case { art: string; tell: string; q: Sentence; card: string; stain: string; suspects: { who: string; voice: Voice; alibi: string }[]; guilty: number }
+/** hello = how the friend starts, q… = the talk, bye = the end of it */
+export interface Call { who: string; voice: Voice; hello: string; turn: Turn; bye: string }
+/** size = how big it stands on the stage, in % of its width */
+export interface Rival extends Thing { size: number }
+export type Contest = 'big' | 'small' | 'tall' | 'fast' | 'slow' | 'loud' | 'strong';
+export interface Face { id: string; art: string; she: boolean; says: Sentence[] }
 export interface Stop extends Thing { s: Sentence; card: string }
 /** say = what the friend says; pic = something to look at; replies: the first one is right */
 export interface Reply { who: string; voice: Voice; say: string; pic?: string; replies: [string, string][] }
@@ -242,7 +298,9 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit' | 'memory' | 'put' | 'torch' | 'detect' | 'blank' | 'count' | 'machine' | 'bus' | 'fish' | 'missing' | 'chat' | 'mine' | 'museum' | 'snow' | 'shop' | 'shadow' | 'reply' | 'album' | 'trip' | 'news' | 'crystal' | 'time' | 'doctor' | 'order' | 'tale' | 'party' | 'move';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit' | 'memory' | 'put' | 'torch' | 'detect' | 'blank' | 'count' | 'machine' | 'bus' | 'fish' | 'missing' | 'chat' | 'mine' | 'museum' | 'snow' | 'shop' | 'shadow' | 'reply' | 'album' | 'trip' | 'news' | 'crystal' | 'time' | 'doctor' | 'order' | 'tale' | 'party' | 'move'
+  | 'wish' | 'ideas' | 'hotel' | 'clock' | 'phone' | 'scope' | 'guess' | 'drop' | 'contest' | 'crown'
+  | 'fit' | 'heads' | 'whisper' | 'weather' | 'lock' | 'case' | 'film' | 'pot' | 'riddle' | 'show';
 
 export interface Day {
   id: string;

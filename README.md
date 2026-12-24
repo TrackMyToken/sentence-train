@@ -1,7 +1,7 @@
 # Sentence Train
 
 A phone-first web app that teaches young children (around 4–6) to build English sentences.
-Hoot the owl leads one short lesson a day, 40 days in all: a few things from earlier days, an animated story
+Hoot the owl leads one short lesson a day, 50 days in all: a few things from earlier days, an animated story
 in a new place with a new friend, saying it with Leo, a moving game ("Walk like a duck!"), a new kind of game
 every day, one new "magic words" sentence, and "Your turn". From Day 21 every lesson also has a free chat. The phone listens by itself, so the child
 talks, hears their own voice, and nobody has to tap. A pause button is always there, and a lesson that was stopped
@@ -21,7 +21,7 @@ npm run dev
 - `src/content/lines.ts`: everything Hoot says that is not a course sentence.
 - `src/content/games.ts`, `src/content/more.ts`: the special games of the days; their screens are in `src/games/`.
 - `src/content/moves.ts`: the moving game of every day, and the order of the games in a lesson (`flowOf`).
-- `src/content/magic.ts`: magic words, 40 everyday sentences ("Help me, please!", "Can I play too?"), each with two
+- `src/content/magic.ts`: magic words, 60 everyday sentences ("Help me, please!", "Can I play too?"), each with two
   little situations where the child's voice makes something happen, and one idea for home. A lesson teaches the next
   one the child does not know yet; older ones come back after longer and longer breaks.
 - `src/content/titles.ts`: the title of every game. Hoot reads it when the child taps him.

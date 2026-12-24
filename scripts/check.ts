@@ -29,8 +29,9 @@ for (const dir of ['src/games', 'src/content', 'src/screens', 'src/ui'])
     for (const m of readFileSync(`${dir}/${f}`, 'utf8').matchAll(/['"`]([a-z:|;-]*[a-z-]+\/[a-z0-9-]+[a-z0-9|:;/-]*)['"`]/g)) add(m[1], f);
 
 const has = (k: string) => existsSync(`public/art/${k}.webp`);
+const emoji = new Set([...readFileSync('src/ui/kit.tsx', 'utf8').matchAll(/^ {2}'(icon\/[a-z]+)': '/gm)].map((m) => m[1]));
 const missing = [...found].filter(([k]) => {
-  if (k.startsWith('icon/')) return false; // drawn as emoji
+  if (k.startsWith('icon/')) return !emoji.has(k) && !has(k); // most are drawn as emoji
   if (k.startsWith('act/')) return !has(`${k}1`) || !has(`${k}2`); // two frames that move
   if (/^people\/[a-z]+$/.test(k)) return !has(`${k}-talk`) || !has(`${k}-cheer`); // a friend, the game adds the pose
   return !has(k);
