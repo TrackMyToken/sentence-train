@@ -45,9 +45,11 @@ export default defineConfig({
         // lesson art and voice are fetched when a lesson opens (src/engine/ahead.ts) and kept, then they work offline.
         // A voice file never changes (its name comes from the text); a better picture arrives in the background.
         // Players ask for a piece of a file, so the kept file is handed out in pieces too (rangeRequests).
+        // They also ask with another "Accept-Encoding" than fetch does, and GitHub Pages answers "Vary: Accept-Encoding":
+        // without ignoreVary a kept voice is never found again, and without internet the phone's own robot voice speaks.
         runtimeCaching: [
-          { urlPattern: /\/audio\//, handler: 'CacheFirst', options: { cacheName: 'lesson-media', rangeRequests: true, expiration: { maxEntries: 9000 } } },
-          { urlPattern: /\/art\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'lesson-art', expiration: { maxEntries: 2000 } } },
+          { urlPattern: /\/audio\//, handler: 'CacheFirst', options: { cacheName: 'lesson-media', matchOptions: { ignoreVary: true }, rangeRequests: true, expiration: { maxEntries: 9000 } } },
+          { urlPattern: /\/art\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'lesson-art', matchOptions: { ignoreVary: true }, expiration: { maxEntries: 2000 } } },
         ],
       },
     }),
