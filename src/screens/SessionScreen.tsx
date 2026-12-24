@@ -61,7 +61,8 @@ function warmUp(day: Day, magic: Magic[]): Step[] {
   const friends = friendTurns(DAYS.filter((d) => d.n < day.n && d.n >= day.n - 8));
   const before = DAYS.find((d) => d.n === day.n - 1);
   if (friends.length) {
-    const f = pick(friends);
+    // always the same question for this lesson, so that the start page can fetch it; 4 and 3 give every lesson another one
+    const f = friends[(day.n * 4 + 3) % friends.length];
     steps.push({ k: 'scene', label: 'friend', caption: EXTRA.friend, story: chatEpisode({ ...f.day, chat: [f.turn] }, f.day.world!) });
   } else if (before?.world) steps.push({ k: 'scene', label: 'remember', caption: EXTRA.remember, story: talkEpisode(before, before.world, 1) });
   if (two) steps.push(magicStep(two, pick(['a', 'b']), 'again'));
@@ -139,7 +140,7 @@ function plan(day: Day, today?: string): Step[] {
 }
 
 /** the games are drawn anew in every lesson, so a few draws find the pictures of nearly all of them */
-export const fetchLesson = (day: Day, steps = plan(day), at = 0) => lessonAhead(day, [day.intro, day.scene, steps.slice(at, at + 4)], [steps, plan(day), plan(day)]);
+export const fetchLesson = (day: Day, steps = plan(day), at = 0) => lessonAhead(day, [day.intro, day.scene, steps.slice(at, at + 4)], [[...steps, SAY.chat, SAY.chatEnd], plan(day), plan(day)]);
 
 /* He can stop at any time. The place is the name of the game, because the next time the lesson is drawn anew. */
 const nameOf = (s: Step) => (s.k === 'scene' ? s.label : s.k);
