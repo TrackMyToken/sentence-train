@@ -1,8 +1,10 @@
 # Sentence Train
 
 A phone-first web app that teaches young children (around 4–6) to build English sentences.
-Hoot the owl leads one short lesson a day: recap, an animated story, say-it-after-me,
-a clap-along chant, listening games, and "Your turn", where the child speaks and a grown-up ticks.
+Hoot the owl leads one short lesson a day, 40 days in all: a recap, an animated story in a new place
+with a new friend, saying it with Leo, a moving game ("Walk like a duck!"), a new kind of game every day,
+and "Your turn". From Day 21 every lesson also has a free chat. The phone listens by itself, so the child
+talks, hears their own voice, and nobody has to tap.
 
 ## Run
 
@@ -16,6 +18,12 @@ npm run dev
 - `src/content/days/dNN.ts`: one file per day (sentences, scenes, story, chant, tip).
 - `src/content/course.ts`: units, the planned path, and which days are built.
 - `src/content/lines.ts`: everything Hoot says that is not a course sentence.
+- `src/content/games.ts`, `src/content/more.ts`: the special games of the days; their screens are in `src/games/`.
+- `src/content/moves.ts`: the moving game of every day, and the order of the games in a lesson (`flowOf`).
+- `src/content/titles.ts`: the title of every game. Hoot reads it when the child taps him.
+- `src/engine/mic.ts`: hands-free listening (starts by itself, ends when the child is quiet).
+- `src/engine/audio.ts`: plays every line. When the app is not on the screen, the lesson waits and then goes on.
+- `npm run check` lists pictures that a lesson uses but that do not exist.
 
 ## Art
 
@@ -41,7 +49,11 @@ Missing clips fall back to the browser's voice.
 
 This repository is public. Never commit pictures of real children or their names.
 A child's name and a recording of it are stored only on the device (Grown-ups screen).
+What the child says is played back once from memory and then forgotten. The front camera (Magic mirror,
+Me on TV) is only shown on the screen. Nothing is recorded to a file or sent anywhere.
 
 ## Deploy
 
 Pushing to `main` builds and publishes to GitHub Pages (`.github/workflows/deploy.yml`).
+The installed app looks for a new version whenever its first page comes on the screen, and starts it only there,
+never in the middle of a lesson.

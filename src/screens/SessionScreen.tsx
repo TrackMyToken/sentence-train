@@ -1,12 +1,16 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { say, sayName, stop } from '../engine/audio';
+import { busy, say, sayName, stop } from '../engine/audio';
+import { stayAwake } from '../engine/mirror';
 import { getProgress, markPlayedToday, update, useProgress } from '../engine/store';
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
 import { boardEpisode, buildEpisode, catchEpisode, chantEpisode, coachEpisode, echoEpisode, findEpisode, hideEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
-import { blankEpisode, detectEpisode, doitEpisode, lunchEpisode, mapEpisode, memoryEpisode, putEpisode, serveEpisode, spotEpisode, tasteEpisode, torchEpisode } from '../content/games';
+import { blankEpisode, busEpisode, chatEpisode, countEpisode, fishEpisode, machineEpisode, missingEpisode, detectEpisode, doitEpisode, lunchEpisode, mapEpisode, memoryEpisode, putEpisode, serveEpisode, spotEpisode, tasteEpisode, torchEpisode } from '../content/games';
+import { flowOf, moveEpisode } from '../content/moves';
+import { friendTurns, isMore, moreEpisode } from '../content/more';
+import { EXTRA, titleOf } from '../content/titles';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
@@ -40,41 +44,53 @@ function plan(day: Day): Step[] {
     const ranked = shuffle(earlier).sort((a, b) => (seen[b.id]?.miss || 0) - (seen[a.id]?.miss || 0));
     ranked.slice(0, 3).forEach((c) => steps.push({ k: 'recap', card: c, others: others(earlier, c, 2) }));
   }
+  // a friend from an earlier day drops in with one of their questions: talking comes back every day
+  const friends = friendTurns(DAYS.filter((d) => d.n < day.n && d.n >= day.n - 8));
+  if (friends.length) {
+    const f = pick(friends);
+    steps.push({ k: 'scene', label: 'friend', caption: EXTRA.friend, story: chatEpisode({ ...f.day, chat: [f.turn] }, f.day.world!) });
+  }
   if (day.world) {
     // the whole lesson happens in the day's place, with Leo and Mum
     const w = day.world;
-    const sc = (story: SceneStory, label: string, caption: string): Step => ({ k: 'scene', story, label, caption });
-    const make: Record<Episode, () => Step> = {
-      echo: () => sc(echoEpisode(cards.slice(0, 3), w), 'echo', 'Say it with Leo!'),
-      chant: () => sc(chantEpisode(day, w), 'chant', 'Clap and chant!'),
-      find: () => sc(findEpisode(day, w), 'find', 'Find it!'),
-      build: () => sc(buildEpisode(day, w), 'build', 'Help Leo say it!'),
-      judge: () => sc(judgeEpisode(day, w), 'judge', 'Is Leo right?'),
-      talk: () => sc(talkEpisode(day, w), 'talk', 'Your turn to talk!'),
-      mystery: () => sc(mysteryEpisode(day, w), 'mystery', 'What is in the box?'),
-      catch: () => sc(catchEpisode(day, w), 'catch', 'Catch it!'),
-      sort: () => sc(sortEpisode(day, w), 'sort', day.sort?.prompt ?? 'Which one?'),
-      snap: () => sc(snapEpisode(day, w), 'snap', 'Photo time!'),
-      paint: () => sc(paintEpisode(day, w), 'paint', 'Paint it!'),
-      face: () => sc(faceEpisode(day, w), 'face', 'Make a face!'),
-      hide: () => sc(hideEpisode(day, w), 'hide', 'Hide and seek!'),
-      board: () => sc(boardEpisode(day, w), 'board', 'Fill the train!'),
-      coach: () => sc(coachEpisode(day, w), 'coach', 'Be the coach!'),
-      spot: () => sc(spotEpisode(day, w), 'spot', 'One, or many?'),
-      serve: () => sc(serveEpisode(day, w), 'serve', 'Serve the food!'),
-      map: () => sc(mapEpisode(day, w), 'map', 'Find the treasure!'),
-      taste: () => sc(tasteEpisode(day, w), 'taste', 'Yummy or yucky?'),
-      lunch: () => sc(lunchEpisode(day, w), 'lunch', 'Pack the lunch!'),
-      doit: () => sc(doitEpisode(day, w), 'doit', 'Let’s move!'),
-      memory: () => sc(memoryEpisode(day, w), 'memory', 'Find two the same!'),
-      put: () => sc(putEpisode(day, w), 'put', 'Put it there!'),
-      torch: () => sc(torchEpisode(day, w), 'torch', 'Look with the torch!'),
-      detect: () => sc(detectEpisode(day, w), 'detect', 'Where is it?'),
-      blank: () => sc(blankEpisode(day, w), 'blank', 'Fill the rocket!'),
-      pop: () => sc(popEpisode(day, w), 'pop', 'Pop the balloon!'),
+    const sc = (story: SceneStory, label: Episode): Step => ({ k: 'scene', story, label, caption: titleOf(label, day) });
+    const make: Partial<Record<Episode, () => Step>> = {
+      echo: () => sc(echoEpisode(cards.slice(0, 3), w), 'echo'),
+      chant: () => sc(chantEpisode(day, w), 'chant'),
+      find: () => sc(findEpisode(day, w), 'find'),
+      build: () => sc(buildEpisode(day, w), 'build'),
+      judge: () => sc(judgeEpisode(day, w), 'judge'),
+      talk: () => sc(talkEpisode(day, w, day.n > 20 ? 3 : 4), 'talk'),
+      mystery: () => sc(mysteryEpisode(day, w), 'mystery'),
+      catch: () => sc(catchEpisode(day, w), 'catch'),
+      sort: () => sc(sortEpisode(day, w), 'sort'),
+      snap: () => sc(snapEpisode(day, w), 'snap'),
+      paint: () => sc(paintEpisode(day, w), 'paint'),
+      face: () => sc(faceEpisode(day, w), 'face'),
+      hide: () => sc(hideEpisode(day, w), 'hide'),
+      board: () => sc(boardEpisode(day, w), 'board'),
+      coach: () => sc(coachEpisode(day, w), 'coach'),
+      spot: () => sc(spotEpisode(day, w), 'spot'),
+      serve: () => sc(serveEpisode(day, w), 'serve'),
+      map: () => sc(mapEpisode(day, w), 'map'),
+      taste: () => sc(tasteEpisode(day, w), 'taste'),
+      lunch: () => sc(lunchEpisode(day, w), 'lunch'),
+      doit: () => sc(doitEpisode(day, w), 'doit'),
+      move: () => sc(moveEpisode(day, w), 'move'),
+      memory: () => sc(memoryEpisode(day, w), 'memory'),
+      put: () => sc(putEpisode(day, w), 'put'),
+      torch: () => sc(torchEpisode(day, w), 'torch'),
+      detect: () => sc(detectEpisode(day, w), 'detect'),
+      blank: () => sc(blankEpisode(day, w), 'blank'),
+      count: () => sc(countEpisode(day, w), 'count'),
+      machine: () => sc(machineEpisode(day, w), 'machine'),
+      bus: () => sc(busEpisode(day, w), 'bus'),
+      fish: () => sc(fishEpisode(day, w), 'fish'),
+      missing: () => sc(missingEpisode(day, w), 'missing'),
+      chat: () => sc(chatEpisode(day, w), 'chat'),
+      pop: () => sc(popEpisode(day, w), 'pop'),
     };
-    const flow: Episode[] = day.flow ?? ['echo', 'chant', 'find', 'build', 'judge', 'talk'];
-    steps.push({ k: 'story' }, ...flow.map((e) => make[e]()), { k: 'reward' });
+    steps.push({ k: 'story' }, ...flowOf(day).map((e) => (isMore(e) ? sc(moreEpisode(e, day, w), e) : make[e]!())), { k: 'reward' });
     return steps;
   }
   steps.push({ k: 'story' }, { k: 'echo', cards: cards.slice(0, 3) }, { k: 'chant' });
@@ -93,9 +109,11 @@ function plan(day: Day): Step[] {
   return steps;
 }
 
-export function SessionScreen({ day, only, onExit }: { day: Day; only?: string; onExit: () => void }) {
+/** `visit`: only a talk with this day's friend, played again whenever he likes */
+export function SessionScreen({ day, only, visit, onExit }: { day: Day; only?: string; visit?: boolean; onExit: () => void }) {
   const progress = useProgress();
-  const [steps, setSteps] = useState(() => {
+  const [steps, setSteps] = useState((): Step[] => {
+    if (visit) return [{ k: 'scene', story: chatEpisode(day, day.world!), label: 'chat', caption: EXTRA.visit }];
     const all = plan(day);
     return only ? all.filter((s) => s.k === only || s.k === 'reward' || (s.k === 'scene' && s.label === only)) : all;
   });
@@ -104,6 +122,7 @@ export function SessionScreen({ day, only, onExit }: { day: Day; only?: string; 
   const [talking, setTalking] = useState(false);
   const missed = useRef<string[]>([]);
   const step = steps[at];
+  useEffect(() => stayAwake(), []);
 
   const talk = useCallback(async (text: string, mood: Mood = 'talk') => {
     setBubble({ text, mood });
@@ -123,22 +142,27 @@ export function SessionScreen({ day, only, onExit }: { day: Day; only?: string; 
     return ok;
   }, [progress.name]);
 
+  const closed = useRef(-1);
   const done = useCallback((r?: StepResult) => {
+    // small children tap twice: every step ends only once
+    if (closed.current === at) return;
+    closed.current = at;
     stop();
     if (r?.missed.length) missed.current.push(...r.missed);
     const n = at;
+    if (visit) { onExit(); return; }
     // before "Your turn", replay the sentences he found hard (once per lesson)
     const nx = steps[n + 1];
     const isTalk = nx && (nx.k === 'talk' || (nx.k === 'scene' && nx.label === 'talk'));
     if (isTalk && missed.current.length && !steps.some((s) => (s.k === 'echo' || s.k === 'scene') && s.extra)) {
       const hard = [...new Set(missed.current)].map((id) => day.cards.find((c) => c.id === id)).filter(Boolean) as Card[];
       const again: Step = day.world
-        ? { k: 'scene', story: echoEpisode(hard.slice(0, 3), day.world), label: 'echo', caption: 'Let’s practise these again!', extra: true }
+        ? { k: 'scene', story: echoEpisode(hard.slice(0, 3), day.world), label: 'echo', caption: EXTRA.again, extra: true }
         : { k: 'echo', cards: hard.slice(0, 3), extra: true };
       if (hard.length) setSteps((ss) => [...ss.slice(0, n + 1), again, ...ss.slice(n + 1)]);
     }
     setAt(n + 1);
-  }, [at, steps, day.cards]);
+  }, [at, steps, day, visit, onExit]);
 
   const api: SessionApi = useMemo(() => ({ day, talk, show, praise, done }), [day, talk, show, praise, done]);
 
@@ -171,21 +195,20 @@ export function SessionScreen({ day, only, onExit }: { day: Day; only?: string; 
   }
 
   return (
-    <Session.Provider value={api}>
-      <div className="screen session">
-        <header className="bar">
-          <button className="round" aria-label="Back to the map" onClick={() => { stop(); onExit(); }}>✕</button>
-          <div className="progress"><motion.i initial={false} animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
-          <span className="daytag">Day {day.n}</span>
-        </header>
-        <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} onOwl={() => bubble.text && talk(bubble.text, bubble.mood)} />
-        <AnimatePresence mode="wait">
-          <motion.main key={at} className="body" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }} transition={{ duration: 0.25 }}>
-            {body}
-          </motion.main>
-        </AnimatePresence>
-      </div>
-    </Session.Provider>
+    <div className="screen session">
+      <header className="bar">
+        <button className="round" aria-label="Back to the map" onClick={() => { stop(); onExit(); }}>✕</button>
+        <div className="progress"><motion.i initial={false} animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
+        <span className="daytag">{visit ? '💬' : `Day ${day.n}`}</span>
+      </header>
+      <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} onOwl={() => { if (bubble.text && !busy()) talk(bubble.text, bubble.mood); }} />
+      <AnimatePresence mode="wait">
+        <motion.main key={at} className="body" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }} transition={{ duration: 0.25 }}>
+          {/* inside the moving part: a step that is just leaving keeps its own `done`, so it cannot end the next one */}
+          <Session.Provider value={api}>{body}</Session.Provider>
+        </motion.main>
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -196,7 +219,7 @@ function SceneStep({ story, caption }: { story: SceneStory; caption: string }) {
   useEffect(() => { show(caption, 'happy'); }, [show, caption]);
   return (
     <div className="step">
-      <ScenePlayer story={story} practice onMiss={(c) => misses.current.push(c)} onDone={() => done({ missed: misses.current })} />
+      <ScenePlayer story={story} onMiss={(c) => misses.current.push(c)} onDone={() => done({ missed: misses.current })} />
     </div>
   );
 }

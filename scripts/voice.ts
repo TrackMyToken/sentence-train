@@ -7,8 +7,9 @@
  * Lines = everything in src/content/lines.ts + every sentence, question, intro and word
  * in the course. Clips that already exist are skipped, so adding a day only records new lines.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { audioKey, normalize } from '../src/engine/hash.ts';
@@ -17,6 +18,9 @@ import { DAYS } from '../src/content/course.ts';
 import { CHEER, L, PRAISE } from '../src/content/lines.ts';
 import { practiceLines } from '../src/content/practice.ts';
 import { gameLines } from '../src/content/games.ts';
+import { moreLines } from '../src/content/more.ts';
+import { MOVES, moveLines } from '../src/content/moves.ts';
+import { EXTRA, titlesOf } from '../src/content/titles.ts';
 import type { Sentence } from '../src/content/types.ts';
 
 const OUT = 'public/audio';
@@ -71,18 +75,49 @@ const SHAPE: Record<Voice, string> = {
   fox: shape(1.17, 1.06), // Fern
   frog: shape(0.7, 1.0), // Detective Hopper
   alien: `${shape(1.3, 0.94)}aecho=0.8:0.6:22:0.3,`, // Zib, with a little space echo
+  duck: shape(1.28, 1.08), // Dilly
+  robot: `${shape(0.94, 0.96)}aecho=0.8:0.7:12:0.45,`, // Bolt, a little metallic
+  hippo: shape(0.79, 1.04), // Hetty the bus driver
+  otter: shape(1.1, 1.0), // Ollie
+  turtle: shape(0.88, 0.88), // Miss Toto, slow
+  koala: shape(0.92, 0.86), // Kobi, always sleepy
+  dino: shape(0.68, 0.98), // Dina, very deep
+  penguin: shape(1.33, 1.02), // Pingo
+  panda: shape(0.84, 1.0), // Bao the shopkeeper
+  tiger: shape(0.78, 0.92), // Taro the Great
+  giraffe: shape(1.04, 0.9), // Gigi, calm and high up
+  mammoth: shape(0.74, 0.9), // Ella the elephant
+  camel: shape(0.81, 0.9), // Cami
+  ostrich: shape(1.19, 1.12), // Olive, always in a hurry
+  cat: shape(1.12, 0.9), // Luna, soft and mysterious
+  hedgehog: shape(1.25, 1.1), // Professor Spike
+  zebra: shape(0.98, 0.98), // Doctor Zuri
+  beaver: shape(1.3, 1.18), // Benny, much too fast
+  dragon: shape(1.15, 0.98), // Drago, a very small dragon
   // a girl friend: high and bright, different from Leo
   girl: 'aresample=44100,asetrate=44100*1.2,aresample=44100,atempo=0.86,',
 };
 const keyOf = (text: string, voice: Voice) => audioKey(voice === 'hoot' ? normalize(text) : `${voice}|${normalize(text)}`);
+
+/** every word that can stand on a word card, wherever the sentence is hidden */
+function wordsIn(x: unknown, add: (t: string) => void, seen = new Set<unknown>()) {
+  if (!x || typeof x !== 'object' || seen.has(x)) return;
+  seen.add(x);
+  const words = (x as { words?: Sentence['words'] }).words;
+  if (Array.isArray(words)) words.forEach((w) => add(w.t.replace(/,/g, '')));
+  Object.values(x).forEach((v) => wordsIn(v, add, seen));
+}
 
 function allLines(): [string, Voice][] {
   const lines = new Map<string, [string, Voice]>();
   const addV = (t: string, v: Voice) => lines.set(`${v}|${normalize(t)}`, [normalize(t), v]);
   const add = (t: string) => addV(t, 'hoot');
   Object.values(L).forEach(add);
-  [...PRAISE, ...CHEER].forEach(add);
+  [...PRAISE, ...CHEER, ...Object.values(EXTRA)].forEach(add);
   for (const d of DAYS) {
+    wordsIn(d, add);
+    wordsIn(MOVES[d.id], add);
+    titlesOf(d).forEach(add);
     add(d.intro);
     d.recipe.forEach((w) => add(w.t));
     const ss: Sentence[] = [...d.story.map((p) => p.s), ...d.chant, ...d.cards.map((c) => c.s)];
@@ -93,10 +128,10 @@ function allLines(): [string, Voice][] {
     d.cards.forEach((c) => add(c.ask));
     // the train game says "Find this word: <word>"
     d.cards.forEach((c) => c.s.words.forEach((w) => add(`${L.findWord} ${w.t}`)));
-    if (d.world) [...practiceLines(d), ...gameLines(d)].forEach(([t, v]) => addV(t, v));
+    if (d.world) [...practiceLines(d), ...gameLines(d), ...moreLines(d), ...moveLines(d)].forEach(([t, v]) => addV(t, v));
     for (const b of d.scene?.beats || []) {
       if (b.do === 'say') addV(b.s ? sentence(b.s) : b.text || '', b.voice);
-      if (b.do === 'ask') { addV(b.text, b.voice); add(sentence(b.s)); b.s.words.forEach((w) => add(w.t)); }
+      if (b.do === 'ask') { addV(b.text, b.voice); add(sentence(b.s)); b.s.words.forEach((w) => add(w.t.replace(/,/g, ''))); }
     }
   }
   return [...lines.values()].filter(([t]) => t);
@@ -107,18 +142,22 @@ mkdirSync(OUT, { recursive: true });
 const lines = allLines();
 const tmp = join(tmpdir(), 'sentence-train-voice');
 mkdirSync(tmp, { recursive: true });
+const run = promisify(execFile);
+const todo = lines.map(([text, v]) => ({ text, v, key: keyOf(text, v) })).filter(({ key }) => force || !existsSync(join(OUT, `${key}.m4a`)));
 let made = 0;
-for (const [text, v] of lines) {
-  const key = keyOf(text, v);
-  const out = join(OUT, `${key}.m4a`);
-  if (existsSync(out) && !force) continue;
-  const aiff = join(tmp, `${key}.aiff`);
+async function recordOne({ text, v, key }: { text: string; v: Voice; key: string }) {
+  const aiff = join(tmp, `${key}.aiff`), part = join(tmp, `${key}.m4a`);
   // slightly slower than normal speech: clear for a 4-year-old, still natural
-  execFileSync('say', ['-v', voice, '-r', '165', '-o', aiff, text]);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', aiff, '-af', SHAPE[v] + 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,apad=pad_dur=0.12', '-c:a', 'aac', '-b:a', '64k', '-ac', '1', out]);
-  rmSync(aiff);
+  await run('say', ['-v', voice, '-r', '165', '-o', aiff, text]);
+  await run('ffmpeg', ['-loglevel', 'error', '-y', '-i', aiff, '-af', SHAPE[v] + 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,apad=pad_dur=0.12', '-c:a', 'aac', '-b:a', '64k', '-ac', '1', part]);
+  if (statSync(part).size < 1200) throw new Error(`empty clip: ${text}`);
+  // finished clips only: a stopped run must not leave half a clip behind
+  copyFileSync(part, join(OUT, `${key}.m4a`));
+  rmSync(aiff); rmSync(part);
   made++;
 }
+// a few at a time: the Mac voice is happy with four
+await Promise.all(Array.from({ length: 4 }, async () => { for (let t = todo.shift(); t; t = todo.shift()) await recordOne(t); }));
 // clips no longer used by any line
 const keep = new Set(lines.map(([t, v]) => `${keyOf(t, v)}.m4a`));
 const stale = readdirSync(OUT).filter((f) => f.endsWith('.m4a') && !keep.has(f));

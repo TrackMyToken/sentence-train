@@ -2,6 +2,7 @@
 export const L = {
   start: "Let's start!",
   story: 'Story time! Watch and listen.',
+  storyAgain: 'Do you want to watch it again?',
   echo: 'Listen, then say it after me.',
   yourTurn: 'Your turn!',
   together: 'Now together!',

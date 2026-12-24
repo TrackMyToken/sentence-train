@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { setMuted, setNameClip } from '../engine/audio';
+import { closeMic, openMic } from '../engine/mic';
 import { saveBlob, update, useProgress } from '../engine/store';
 import { PERSONAL_ART, setPersonalArt, Pic } from '../ui/kit';
 import { DAYS } from '../content/course';
@@ -13,13 +14,14 @@ export function Grownups({ onBack }: { onBack: () => void }) {
 
   const record = async () => {
     if (rec === 'on') { mr.current?.stop(); return; }
+    const stream = await openMic();
+    if (!stream) { setRec('no'); return; }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       r.ondataavailable = (e) => chunks.push(e.data);
       r.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
+        closeMic(stream);
         const blob = new Blob(chunks, { type: r.mimeType });
         await saveBlob('name', blob);
         setNameClip(URL.createObjectURL(blob));
@@ -30,6 +32,7 @@ export function Grownups({ onBack }: { onBack: () => void }) {
       setRec('on');
       setTimeout(() => r.state === 'recording' && r.stop(), 2500);
     } catch {
+      closeMic(stream);
       setRec('no');
     }
   };
@@ -42,9 +45,19 @@ export function Grownups({ onBack }: { onBack: () => void }) {
       </header>
       <div className="sheet">
         <h2>How it works</h2>
-        <p>One day = one short lesson of about 10 minutes. The app leads: a recap of earlier days, an animated story, saying it after Hoot, a clap-along chant, three kinds of games, and finally <b>Your turn</b>, where your child says sentences about pictures and you tap the tick.</p>
-        <p>Sit with them for <b>Your turn</b>. Count a full sentence as right even with small mistakes. If they say one word ("dog!"), say the full sentence back happily and let them copy it.</p>
+        <p>One day = one short lesson of about 10 minutes. The app leads: a recap of earlier days, an animated story, saying it with Leo, a moving game, other games, and finally <b>Your turn</b>, where your child says sentences about pictures.</p>
+        <p><b>The big ear</b> 👂 means: now your child talks. The phone listens by itself and plays your child's own voice back, so nobody has to tap. If a very soft voice is not heard, tap <b>Said it!</b></p>
+        <p>Sit with them when they talk. Count a full sentence as right even with small mistakes. If they say one word ("dog!"), say the full sentence back happily and let them copy it.</p>
         <p>One new day each day. If a day felt hard, play it again tomorrow instead of moving on. The recap at the start of every day keeps old sentences fresh.</p>
+        <p>The screen stays on during a lesson, and if you leave the app for a moment, the lesson waits for you. If the phone still goes dark, choose a longer <b>Auto-Lock</b> (iPhone Settings, Display &amp; Brightness).</p>
+
+        <h2>How your child starts to talk freely</h2>
+        <p><b>Days 1 to 20</b> give your child the sentences. <b>From Day 21</b> every lesson also has <b>Chat time</b>: a friend asks a question with no single right answer, and your child answers in their own words. The friend waits, listens, and answers back.</p>
+        <p>There is no wrong answer in Chat time. If nothing comes, Leo shows his own answer and the phone listens again. Let your child say it or change it: "I like dogs" can become "I like cars".</p>
+        <p><b>Every day has a moving game.</b> Put the phone on a table, stand back and do it together: walk like a duck, freeze, run and bring something red. Children keep a word much longer when their whole body has done it. No space, or in the car? Tap <b>Not now</b>. With the <b>Magic mirror</b> your child sees themselves in the front camera. The picture stays inside this phone and is never recorded.</p>
+        <p>From Day 22 a friend from an earlier day also drops in with a question, so old topics keep coming back. On the first page you find <b>Talk with a friend</b>: two minutes in the car or before bed is perfect.</p>
+        <p>The biggest help is you. Ask the same questions yourself during the day, wait a little longer than feels natural, and say the answer back in a full sentence. After Day 40, ten minutes of real talk in English every day matters more than any app.</p>
+        <p>When a lesson starts, the phone may ask if it can use the microphone: tap <b>Allow</b>. Recordings are played back once and then forgotten. They are never saved and never sent anywhere. If you say no, the lessons still work: your child just says the answer out loud.</p>
 
         <h2>Word colours</h2>
         <div className="legend">{ROLES.map(([r, t]) => <span key={r} className={`r-${r}`}>{t}</span>)}</div>

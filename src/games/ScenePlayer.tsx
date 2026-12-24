@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { say, sfx, stop } from '../engine/audio';
+import { say, sayWord, sfx, stop } from '../engine/audio';
 import { recordAnswer } from '../engine/store';
 import { PRAISE } from '../content/lines';
 import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
 import { Eyes, Mouth } from '../ui/faces';
+import { letGo, type EarCtl } from '../engine/mic';
 import { ExtraGame, type GameApi } from './Extra';
+import { EarView, hearChild, type Ear } from './Talk';
 import { Big, Pic, WordCard, Words, pick, shuffle, wait } from '../ui/kit';
 
 interface ActorState extends Actor {
@@ -53,7 +55,14 @@ const DEFAULT_CAST: Cast = {
  * Plays a story scene: characters walk in, things appear, people talk in speech bubbles,
  * and practice happens inside the picture (tap the thing, help Leo say it, is Leo right?).
  */
-export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneStory; onDone: () => void; practice?: boolean; onMiss?: (card: string) => void }) {
+export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
+  story: SceneStory;
+  onDone: () => void;
+  onMiss?: (card: string) => void;
+  /** the story is over: ask him if he wants to see it again */
+  onOver?: () => Promise<unknown>;
+  onAgain?: () => void;
+}) {
   const cast = story.cast || DEFAULT_CAST;
   const H = cast.host, K = cast.kid;
   const init = () => Object.fromEntries(story.actors.map((a) => [a.id, { ...a, secs: 0 }])) as Record<string, ActorState>;
@@ -61,11 +70,17 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [run, setRun] = useState(0);
+  /** the story has ended; the two buttons are there only now, because small children tap everything */
+  const [over, setOver] = useState(false);
   const [clapping, setClapping] = useState(false);
   const [flash, setFlash] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
   const snapRef = useRef<() => void>(() => {});
   const stageRef = useRef<HTMLDivElement>(null);
+  /** the phone is listening to the child, or playing what he said */
+  const [ear, setEar] = useState<Ear>(null);
+  const [level, setLevel] = useState(0);
+  const earRef = useRef<EarCtl>({});
   const resolver = useRef<(v?: unknown) => void>(() => {});
   const [face, setFace] = useState<{ eyes?: string; mouth?: string; done?: boolean }>({});
   const faceRef = useRef<(part: 'eyes' | 'mouth', feeling: string) => void>(() => {});
@@ -488,13 +503,17 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           }
 
           case 'game': {
+            let lineNo = 0, lineWho = '';
             const line = async (who: string, voice: string, l: Sentence | string, pose: string, rest: string) => {
               if (!live) return;
+              const my = ++lineNo;
+              lineWho = who;
               patch(who, { art: pose });
               await speak(who, voice, typeof l === 'string' ? { text: l } : { s: l });
+              // another line may already be in the bubble, perhaps by the same friend
+              if (my !== lineNo) { if (who !== lineWho) patch(who, { art: rest }); return; }
               patch(who, { art: rest });
-              // another line may already be in the bubble
-              setBubble((bb) => (bb?.who === who && (typeof l === 'string' ? bb.text === l : bb.s === l) ? null : bb));
+              setBubble(null);
             };
             setPanel({ k: 'game', b, api: {
               stage: stageRef.current!,
@@ -624,7 +643,19 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             if (!(await speak(b.who, b.voice, { s: b.s }))) return;
             setBubble(null);
             setPanel({ k: 'echo' });
-            await wait(3300);
+            for (let turn = 0; turn < 2; turn++) {
+              const said = await hearChild(4500, setEar, setLevel, (earRef.current = {}));
+              if (!live) return;
+              // no microphone: simply time to say it
+              if (said === 'off') await wait(3300);
+              if (!live) return;
+              setEar(null);
+              if (said === 'heard') sfx.yay();
+              if (said !== 'quiet' || turn) break;
+              // nothing came: Leo shows it once more
+              if (!(await speak(b.who, b.voice, { s: b.s }))) return;
+              setBubble(null);
+            }
             setPanel(null);
             if (!live) return;
             patch(K.id, { art: K.jump });
@@ -635,9 +666,18 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
           }
         }
       }
-      if (live) { await wait(500); onDone(); }
+      if (!live) return;
+      await wait(500);
+      if (live && onOver) {
+        setBubble(null);
+        setOver(true);
+        await onOver();
+        // nobody taps: the lesson simply goes on
+        await wait(4500);
+      }
+      if (live) onDone();
     })();
-    return () => { live = false; stop(); };
+    return () => { live = false; letGo(earRef.current); setEar(null); stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run]);
 
@@ -714,9 +754,6 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
             <Pic k={photo} />
           </motion.div>
         )}
-        {panel?.k === 'echo' && (
-          <motion.div className="mic" initial={{ scale: 0 }} animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 1 }}>🎤</motion.div>
-        )}
       </div>
 
       {panel?.k === 'build' ? (
@@ -788,20 +825,20 @@ export function ScenePlayer({ story, onDone, practice, onMiss }: { story: SceneS
       ) : (
         <>
           <div className="sceneline">
-            {panel?.k === 'find' ? <span className="hint big">👆 Tap it in the picture!</span>
+            {over ? null : panel?.k === 'find' ? <span className="hint big">👆 Tap it in the picture!</span>
               : panel?.k === 'mystery' ? <span className="hint big">🎁 Tap the box!</span>
-              : panel?.k === 'echo' ? <span className="hint big">🗣️ Your turn! Say it!</span>
+              : panel?.k === 'echo' && ear ? <EarView ear={ear} level={level} />
               : bubble?.s ? <Words s={bubble.s} lit={bubble.lit} /> : <span className="hint">👀 Watch and listen</span>}
           </div>
-          {!practice && (
-            <div className="actions">
-              <Big kind="soft" onClick={() => { stop(); setBubble(null); setPanel(null); setActors(init()); setRun((r) => r + 1); }}>↺ Watch again</Big>
+          {over && (
+            <motion.div className="actions" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+              <Big kind="soft" onClick={() => { stop(); onAgain?.(); setOver(false); setBubble(null); setPanel(null); setActors(init()); setRun((r) => r + 1); }}>↺ Watch again</Big>
               <Big onClick={() => { stop(); onDone(); }}>Next ▶</Big>
-            </div>
+            </motion.div>
           )}
         </>
       )}
-      {practice && <button className="skip" onClick={() => { stop(); onDone(); }}>Skip ▶</button>}
+      {!over && <button className="skip" onClick={() => { stop(); onDone(); }}>Skip ▶</button>}
     </>
   );
 }
@@ -880,13 +917,13 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
   const tap = async (idx: number) => {
     if (used.includes(idx) || placed >= s.words.length) return;
     if (same(idx, placed)) {
-      sfx.pop(); say(s.words[idx].t);
+      sfx.pop(); sayWord(s.words[idx].t);
       setUsed((u) => [...u, idx]); setHint(-1);
       const n = placed + 1; setPlaced(n); onPlaced(n);
       if (n === s.words.length) { await wait(400); sfx.yay(); onDone(misses.current > 1); }
     } else {
       misses.current++; sfx.oops(); setShake(idx); setTimeout(() => setShake(-1), 450);
-      await say(s.words[idx].t);
+      await sayWord(s.words[idx].t);
       const right = pool.find((p) => !used.includes(p) && same(p, placed));
       if (right !== undefined) setHint(right);
     }
@@ -1043,23 +1080,42 @@ function JudgePanel({ b, onDone, host }: { b: Extract<Beat, { do: 'judge' }>; on
   );
 }
 
-/** the story's question to the child: they say it, a grown-up taps the tick (or asks for help) */
+/** the story's question to the child: he says it and the phone hears it (or a grown-up taps the tick, or asks for help) */
 function AskPanel({ beat, onAnswered }: { beat: Extract<Beat, { do: 'ask' }>; onAnswered: () => void }) {
   const [show, setShow] = useState(false);
   const [lit, setLit] = useState(-1);
-  const hear = async () => {
-    setShow(true);
-    await say(sentenceText(beat.s), { words: beat.s.words.map((w) => w.t), onWord: setLit });
+  const [ear, setEar] = useState<Ear>(null);
+  const [level, setLevel] = useState(0);
+  const ctl = useRef<EarCtl>({});
+  const over = useRef(false);
+  const model = () => { setShow(true); return say(sentenceText(beat.s), { words: beat.s.words.map((w) => w.t), onWord: setLit }); };
+  const quiet = () => { letGo(ctl.current); ctl.current = {}; setEar(null); };
+  const finish = async () => { if (over.current) return; over.current = true; quiet(); sfx.yay(); await model(); onAnswered(); };
+  /** the phone listens by itself; if nothing comes, he hears the sentence and tries once more */
+  const turn = async (more: number) => {
+    const c = ctl.current;
+    const said = await hearChild(6000, setEar, setLevel, c);
+    if (over.current || c !== ctl.current || said === 'off') return;
+    setEar(null);
+    if (said === 'heard') finish();
+    else if (said === 'quiet' && more) { await model(); if (!over.current && c === ctl.current) turn(more - 1); }
   };
+  const hear = async () => { quiet(); const c = ctl.current; await model(); if (!over.current && c === ctl.current) turn(0); };
+  useEffect(() => {
+    over.current = false;
+    turn(1);
+    return () => { over.current = true; quiet(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="ask">
-      <div className="askq">🗣️ Your turn!</div>
+      {ear ? <EarView ear={ear} level={level} /> : <div className="askq">🗣️ Your turn!</div>}
       {show ? <Words s={beat.s} lit={lit} size="s" /> : (
         <div className="words">{beat.s.words.map((w, i) => <span key={i} className={`blank s r-${w.r}`} />)}</div>
       )}
       <div className="actions">
         <Big kind="soft" onClick={hear}>🔊 Help</Big>
-        <Big kind="yes" onClick={async () => { sfx.yay(); setShow(true); await say(sentenceText(beat.s), { words: beat.s.words.map((w) => w.t), onWord: setLit }); onAnswered(); }}>✅ Said it!</Big>
+        <Big kind="yes" onClick={finish}>✅ Said it!</Big>
       </div>
     </div>
   );

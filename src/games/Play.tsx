@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { say, sfx, stop } from '../engine/audio';
+import { say, sayWord, sfx, stop } from '../engine/audio';
 import { recordAnswer } from '../engine/store';
 import { L } from '../content/lines';
 import type { Card, Sentence } from '../content/types';
@@ -77,7 +77,7 @@ export function Train({ card }: { card: Card }) {
   const tap = async (idx: number) => {
     if (used.includes(idx) || placed >= s.words.length) return;
     if (same(idx, placed)) {
-      sfx.pop(); say(s.words[idx].t);
+      sfx.pop(); sayWord(s.words[idx].t);
       setUsed((u) => [...u, idx]); setHint(-1);
       const n = placed + 1; setPlaced(n);
       if (n === s.words.length) {
@@ -90,7 +90,7 @@ export function Train({ card }: { card: Card }) {
       misses.current++; sfx.oops(); setShake(idx); setTimeout(() => setShake(-1), 450);
       const target = s.words[placed].t;
       show(`${L.findWord} "${target}"`, 'think');
-      await say(s.words[idx].t);
+      await sayWord(s.words[idx].t);
       await say(`${L.findWord} ${target}`);
       const right = pool.find((p) => !used.includes(p) && same(p, placed));
       if (right !== undefined) setHint(right);
@@ -104,7 +104,7 @@ export function Train({ card }: { card: Card }) {
         <span className="engine">🚂</span>
         {s.words.map((w, i) => (
           <span key={i} className={`car c-${w.r}`}>
-            {i < placed && <WordCard w={w} last={i === s.words.length - 1} end={s.end} lit={lit === i} size="s" onClick={() => say(w.t)} />}
+            {i < placed && <WordCard w={w} last={i === s.words.length - 1} end={s.end} lit={lit === i} size="s" onClick={() => sayWord(w.t)} />}
           </span>
         ))}
       </motion.div>

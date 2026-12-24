@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { say, sfx, stop } from '../engine/audio';
+import { askMic } from '../engine/mic';
 import { L } from '../content/lines';
 import type { Card, StoryPage } from '../content/types';
 import { Big, Stage, WordCard, Words, useReader, wait } from '../ui/kit';
@@ -22,7 +23,7 @@ export function Intro() {
       </div>
       <Stage scene={day.cards[0].scene} />
       <div className="actions">
-        <Big onClick={() => { stop(); done(); }}>{L.start} ▶</Big>
+        <Big onClick={async () => { stop(); await askMic(); done(); }}>{L.start} ▶</Big>
       </div>
     </div>
   );
@@ -36,12 +37,12 @@ export function Story() {
 }
 
 function SceneStep() {
-  const { day, talk, done } = useSession();
+  const { day, talk, show, done } = useSession();
   const [ready, setReady] = useState(false);
   useEffect(() => { talk(L.story).then(() => setReady(true)); }, [talk]);
   return (
     <div className="step">
-      {ready ? <ScenePlayer story={day.scene!} onDone={() => done()} /> : <Stage scene={{ bg: day.scene!.bg, layers: [] }} />}
+      {ready ? <ScenePlayer story={day.scene!} onDone={() => done()} onOver={() => talk(L.storyAgain)} onAgain={() => show(L.story)} /> : <Stage scene={{ bg: day.scene!.bg, layers: [] }} />}
     </div>
   );
 }

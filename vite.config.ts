@@ -28,9 +28,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
-        // lesson art and voice are cached the first time a day is opened, then work offline
+        // lesson art and voice are kept the first time a day is opened, then work offline.
+        // A voice file never changes (its name comes from the text); a better picture arrives in the background.
         runtimeCaching: [
-          { urlPattern: /\/(art|audio)\//, handler: 'CacheFirst', options: { cacheName: 'lesson-media', expiration: { maxEntries: 4000 } } },
+          { urlPattern: /\/audio\//, handler: 'CacheFirst', options: { cacheName: 'lesson-media', expiration: { maxEntries: 9000 } } },
+          { urlPattern: /\/art\//, handler: 'StaleWhileRevalidate', options: { cacheName: 'lesson-art', expiration: { maxEntries: 2000 } } },
         ],
       },
     }),

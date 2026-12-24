@@ -60,7 +60,7 @@ export interface StoryPage {
 }
 
 /* ---------- situation stories: characters walk, find things and talk ---------- */
-export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero' | 'raccoon' | 'mouse' | 'fox' | 'frog' | 'alien';
+export type Voice = 'hoot' | 'kid' | 'mum' | 'grandpa' | 'girl' | 'dad' | 'teacher' | 'monkey' | 'nana' | 'bear' | 'coach' | 'parrot' | 'pig' | 'croc' | 'bunny' | 'goat' | 'hero' | 'raccoon' | 'mouse' | 'fox' | 'frog' | 'alien' | 'duck' | 'robot' | 'hippo' | 'otter' | 'turtle' | 'koala' | 'dino' | 'penguin' | 'panda' | 'tiger' | 'giraffe' | 'mammoth' | 'camel' | 'ostrich' | 'cat' | 'hedgehog' | 'zebra' | 'beaver' | 'dragon';
 
 export interface Actor {
   id: string;
@@ -128,6 +128,8 @@ export type GameData =
   | { g: 'taste'; rounds: Taste[] }
   | { g: 'lunch'; kids: (Kid & { foods: string[] })[]; rounds: { food: string; art: string; who: string; s: Sentence; card: string; ask: string }[] }
   | { g: 'doit'; rounds: Move[] }
+  /** stand up, do it, say it: a script of moves (src/content/moves.ts) */
+  | { g: 'move'; up: string; bg: string; cast: Cast; intro: string; end: string; acts: Act[] }
   | { g: 'memory'; boards: { s: Sentence; card: string; art: string }[][] }
   /** put it there: the room has one or two pieces of furniture, each with its spots */
   | { g: 'put'; rounds: { s: Sentence; card: string; say: string; thing: string; place: string; prep: Prep; room: Furniture[] }[] }
@@ -135,10 +137,73 @@ export type GameData =
   /** the child asks "Where is the key?" (he picks what), the host tells him where, he looks there */
   | { g: 'detect'; room: Furniture[]; hidden: { name: string; art: string; q: Sentence; s: Sentence; card: string; place: string; prep: Prep }[] }
   /** a sentence with a hole: pick the missing little word, and the rocket gets fuel */
-  | { g: 'blank'; rounds: { s: Sentence; card: string; art: string; said: string; prep: Prep; preps: Prep[] }[] };
+  | { g: 'blank'; rounds: { s: Sentence; card: string; art: string; said: string; prep: Prep; preps: Prep[] }[] }
+  /** a real conversation: open questions, any answer is right */
+  | { g: 'chat'; turns: Turn[] }
+  /** count things into the basket one by one, then say "done" */
+  | { g: 'count'; rounds: { s: Sentence; card: string; say: string; n: number; art: string }[] }
+  /** the toy machine: choose a size and a colour; without an answer the child makes what he likes */
+  | { g: 'machine'; rounds: { s: Sentence; card: string; say: string; thing: string; size?: Size; colour?: string; colours: string[] }[]; make: Record<string, Sentence> }
+  /** two passengers for the bus */
+  | { g: 'bus'; rounds: { s: Sentence; card: string; say: string; two: string[]; crowd: { name: string; art: string }[] }[] }
+  /** one picture, three talking fish: catch the one that says the right sentence */
+  | { g: 'fish'; rounds: { s: Sentence; card: string; art: string; fish: { colour: string; s: Sentence }[] }[] }
+  /** look, remember; one thing goes: what is missing? */
+  | { g: 'missing'; rounds: { s: Sentence; card: string; things: { name: string; art: string }[]; gone: string }[] }
+  /* ---- src/games/More.tsx ---- */
+  /** my or your: each thing goes into Leo's basket or the host's */
+  | { g: 'mine'; host: string; rounds: { s: Sentence; card: string; say: string; art: string; who: 'leo' | 'host' }[] }
+  /** the same things stand near (this) and far away (that) */
+  | { g: 'museum'; rounds: { s: Sentence; card: string; name: string; far: boolean; front: Thing[]; back: Thing[] }[] }
+  /** every right snowball is one more part of the snowman */
+  | { g: 'snow'; rounds: Pick3[] }
+  /** choose, ask nicely aloud, pay, say thank you */
+  | { g: 'shop'; shelf: (Stop & { price: number })[]; buy: number }
+  /** a shadow: the child asks "Is it a…?", or the host asks and the child says yes or no */
+  | { g: 'shadow'; rounds: { card: string; name: string; art: string; is: Sentence; turn: 'child' | 'host'; q?: Sentence; right?: boolean; options: (Thing & { q: Sentence })[] }[] }
+  /** friends fly by and say something: what do you say back? */
+  | { g: 'reply'; rounds: Reply[] }
+  /** now or yesterday? */
+  | { g: 'album'; rounds: { s: Sentence; card: string; art: string; past: boolean }[] }
+  /** where, what I ate, what I saw: first the host's trip, then his own, told aloud */
+  | { g: 'trip'; host: Stop[]; stops: Stop[][] }
+  /** he reads the news and then watches his own show */
+  | { g: 'news'; rounds: { s: Sentence; card: string; art: string }[] }
+  /** rub the fog off the crystal balls */
+  | { g: 'crystal'; rounds: (Pick3 & { say: string })[] }
+  /** the time machine: yesterday, now, tomorrow */
+  | { g: 'time'; rounds: { s: Sentence; card: string; art: string; when: number }[]; free: { art: string; all: Sentence[] }[] }
+  | { g: 'doctor'; patients: Patient[]; cures: Thing[] }
+  /** three pictures in the right order make a film */
+  | { g: 'order'; rounds: Stop[][] }
+  /** a storybook: choose who, where, what happened; then tell it */
+  | { g: 'tale'; pages: Stop[][] }
+  | { g: 'party'; guests: { art: string; voice: Voice; turn: Turn }[] };
+export interface Thing { name: string; art: string }
+export interface Stop extends Thing { s: Sentence; card: string }
+/** say = what the friend says; pic = something to look at; replies: the first one is right */
+export interface Reply { who: string; voice: Voice; say: string; pic?: string; replies: [string, string][] }
+/** why = what is wrong; cure = the thing that helps; give = what the doctor says; thanks = what the patient says then */
+export interface Patient { who: string; voice: Voice; why: string; cure: string; give: string; thanks: string }
+/** q = the host asks, art = something to look at, hint = how Leo would answer, re = what the host says then */
+export interface Turn { q: string; art: string; hint: string; re: string }
+export type Size = 'big' | 'small';
 export interface Furniture { art: string; preps: Prep[] }
 export interface Kid { name: string; art: string }
 export interface Taste { art: string; ask: string; like: Sentence; dont: Sentence }
+/** one step of a moving game */
+export type Act =
+  /** the friend says what to do, or something funny */
+  | { tell: string; pic?: string }
+  /** he moves: the picture shows how, music plays */
+  | { go: string; how?: 'hop' | 'sway' | 'spin' | 'stomp' | 'march' | 'sneak' | 'slow' | 'fast' | 'grow' | 'still'; secs?: number }
+  /** statue! nobody moves */
+  | { freeze: string; secs?: number }
+  /** he runs off, finds something or goes somewhere, and comes back */
+  | { hunt: string; secs?: number }
+  /** the friend asks, he answers aloud and the phone listens; `open`: every answer is right */
+  | { say: Sentence; ask: string; pic?: string; open?: boolean };
+export interface Moves { name: string; intro: string; end: string; /** before the rounds */ first?: Act[]; rounds: Act[][] }
 export interface Move { art: string; ask: string; can: Sentence; cant: Sentence; /** something a child can really try at home */ real?: boolean }
 
 export interface SceneStory {
@@ -164,7 +229,7 @@ export interface World {
   cast: Cast;
 }
 
-export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit' | 'memory' | 'put' | 'torch' | 'detect' | 'blank';
+export type Episode = 'echo' | 'chant' | 'find' | 'build' | 'judge' | 'talk' | 'mystery' | 'catch' | 'sort' | 'snap' | 'pop' | 'paint' | 'face' | 'hide' | 'board' | 'coach' | 'spot' | 'serve' | 'map' | 'taste' | 'lunch' | 'doit' | 'memory' | 'put' | 'torch' | 'detect' | 'blank' | 'count' | 'machine' | 'bus' | 'fish' | 'missing' | 'chat' | 'mine' | 'museum' | 'snow' | 'shop' | 'shadow' | 'reply' | 'album' | 'trip' | 'news' | 'crystal' | 'time' | 'doctor' | 'order' | 'tale' | 'party' | 'move';
 
 export interface Day {
   id: string;
@@ -201,6 +266,21 @@ export interface Day {
   /** the detective's lost things and the furniture they can hide at */
   lost?: { name: string; art: string; q: Sentence; card: string }[];
   room?: Furniture[];
+  /** the day's conversation with the host */
+  chat?: Turn[];
+  /** the counting game's snacks: [one, many, art] */
+  snacks?: [string, string, string][];
+  /** the toy machine's last round: everything he can make of one thing */
+  toy?: { thing: string; colours: string[]; make: Record<string, Sentence> };
+  /** the shop's shelf, with prices in coins */
+  shelf?: (Stop & { price: number })[];
+  /** went / ate / saw, or the pages of a storybook: what can be chosen at each step */
+  stops?: Stop[][];
+  /** things that happen in order: first, then, last */
+  orders?: Stop[][];
+  /** the time machine: one action yesterday, now and tomorrow */
+  times?: { art: string; all: [Card, Card, Card] }[];
+  guests?: { art: string; voice: Voice; turn: Turn }[];
   /** review days: the cards of earlier days, one list per day, for the balloon game */
   review?: Card[][];
   /** for grown-ups: what to practise at home */

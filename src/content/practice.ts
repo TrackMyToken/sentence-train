@@ -102,7 +102,7 @@ function place(world: World, cards: Card[]): Actor[] {
     const spot = free[home].splice(rnd(free[home].length), 1)[0];
     // side by side, big ones shrink a little and stand behind, so none hides another
     // groups and thought bubbles have small parts: alone they may be bigger
-    const lone = cards.length === 1 && /^(trio|likes|like|yuck|can|cant|pos):/.test(t.art) ? 27 : undefined;
+    const lone = cards.length === 1 && /^(trio|likes|like|yuck|can|cant|pos|big|small|duo|have|many|near|far|shadow|was|now|will|ate|saw|went|why|step):/.test(t.art) ? 27 : undefined;
     const size = Math.min(lone ?? t.size ?? spot.size, cards.length > 1 ? 24 : 99);
     return { id: t.name, art: t.art, x: size > 24 ? 50 : spot.x, y: lone ? 98 : spot.y, size, motion: spot.motion ?? t.motion, z: size > 18 && cards.length > 1 ? 2 : 3 };
   });
@@ -266,8 +266,8 @@ export function snapEpisode(day: Day, world: World, rounds = 2): SceneStory {
 export function popEpisode(day: Day, world: World): SceneStory {
   const beats: Beat[] = [caption(HOOT.pop), { do: 'say', who: hostOf(world).id, voice: hostOf(world).voice, text: MUM.pop }];
   const lists = day.review ?? [day.cards];
-  // one round per earlier day, then one more from the newest
-  for (const cards of [...lists, lists[lists.length - 1]]) {
+  // one round per earlier day; if there are only a few, one more from the newest
+  for (const cards of lists.length > 3 ? lists : [...lists, lists[lists.length - 1]]) {
     const pool = shuffle(placed(cards));
     const target = pool[0];
     // "It is big." fits many animals: the others must not fit the sentence

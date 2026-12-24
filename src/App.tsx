@@ -7,7 +7,7 @@ import { Grownups } from './screens/Grownups';
 import { Home, Stickers } from './screens/Home';
 import { SessionScreen } from './screens/SessionScreen';
 
-type View = { v: 'home' } | { v: 'day'; id: string; t: number } | { v: 'stickers' } | { v: 'grown' };
+type View = { v: 'home' } | { v: 'day'; id: string; t: number; visit?: boolean } | { v: 'stickers' } | { v: 'grown' };
 
 export default function App() {
   // while developing, ?day=d02&only=mystery opens one game straight away
@@ -18,17 +18,18 @@ export default function App() {
     setMuted(getProgress().muted);
     loadBlob('name').then((b) => b && setNameClip(URL.createObjectURL(b)));
     PERSONAL_ART.forEach(([k]) => loadBlob(`art:${k}`).then((b) => b && setPersonalArt(k, URL.createObjectURL(b))));
-    // iPhone: sound may only start after a tap
+    // iPhone: sound may only start when a finger is lifted; before the button itself gets the tap
+    const taps = ['touchend', 'click', 'keydown'];
     const unlock = () => unlockAudio();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    return () => window.removeEventListener('pointerdown', unlock);
+    taps.forEach((t) => window.addEventListener(t, unlock, true));
+    return () => taps.forEach((t) => window.removeEventListener(t, unlock, true));
   }, []);
 
   if (view.v === 'day') {
     const day = dayById(view.id);
-    if (day) return <SessionScreen key={`${view.id}-${view.t}`} day={day} only={test?.get('only') ?? undefined} onExit={() => setView({ v: 'home' })} />;
+    if (day) return <SessionScreen key={`${view.id}-${view.t}`} day={day} visit={view.visit} only={test?.get('only') ?? undefined} onExit={() => setView({ v: 'home' })} />;
   }
   if (view.v === 'stickers') return <Stickers onBack={() => setView({ v: 'home' })} />;
   if (view.v === 'grown') return <Grownups onBack={() => setView({ v: 'home' })} />;
-  return <Home onPlay={(id) => setView({ v: 'day', id, t: Date.now() })} onStickers={() => setView({ v: 'stickers' })} onGrownups={() => setView({ v: 'grown' })} />;
+  return <Home onPlay={(id) => setView({ v: 'day', id, t: Date.now() })} onVisit={(id) => setView({ v: 'day', id, t: Date.now(), visit: true })} onStickers={() => setView({ v: 'stickers' })} onGrownups={() => setView({ v: 'grown' })} />;
 }

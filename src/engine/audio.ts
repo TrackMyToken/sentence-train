@@ -15,6 +15,8 @@ let unlocked = false;
 let token = 0;
 let ctx: AudioContext | null = null;
 let muted = false;
+/** the microphone is open */
+let listening = false;
 const nameClip: { url: string | null } = { url: null };
 
 export function setMuted(m: boolean) {
@@ -25,17 +27,55 @@ export function setNameClip(url: string | null) {
   nameClip.url = url;
 }
 
-export function unlockAudio() {
-  if (unlocked || !player) return;
-  unlocked = true;
-  player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
-  player.play().catch(() => {});
-  try {
-    ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-  } catch {
-    ctx = null;
-  }
+/**
+ * iPhone: 'playback' is heard even when the phone is switched to silent, and brings the full loudness back
+ * after the microphone; while the microphone is open the phone wants 'play-and-record'.
+ */
+export function soundMode(type: 'playback' | 'play-and-record') {
+  listening = type !== 'playback';
+  const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  if (s) try { s.type = type; } catch { /* an older iPhone decides by itself */ }
 }
+
+/**
+ * Called on every tap. An iPhone allows sound only when the finger is lifted (not when it touches down),
+ * and it can switch the sound machine off again, for example after a phone call.
+ */
+export function unlockAudio() {
+  if (!ctx) {
+    try {
+      ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    } catch { /* no small sounds then */ }
+  }
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (unlocked || !player) return;
+  soundMode('playback');
+  if (!player.paused) { unlocked = true; return; } // a line is playing already
+  player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+  player.play().then(() => { unlocked = true; }, () => {});
+}
+
+/*
+ * The app goes off the screen (home button, a phone call, the phone is locked): the lesson waits.
+ * The line that was cut off goes on when he is back, and nothing new starts before that.
+ */
+export const away = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+/** resolves at once, or as soon as the app is on the screen again */
+export const onScreen = (): Promise<void> => new Promise((res) => {
+  if (!away()) return res();
+  const back = () => { if (away()) return; document.removeEventListener('visibilitychange', back); res(); };
+  document.addEventListener('visibilitychange', back);
+});
+/** the current line comes from the player (and not from the sound machine) */
+let clip = false;
+/** gives the current line its whole time again after a break */
+let again: (() => void) | null = null;
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  if (away()) { if (clip) player?.pause(); ctx?.suspend().catch(() => {}); return; }
+  ctx?.resume().catch(() => {});
+  again?.();
+  if (clip && player?.paused && !player.ended) player.play().catch(() => {});
+});
 
 /**
  * The line being played. Anything that interrupts it must settle it (a paused clip never
@@ -45,6 +85,8 @@ let settleCurrent: ((finished: boolean) => void) | null = null;
 function begin(): number {
   const prev = settleCurrent;
   settleCurrent = null;
+  clip = false;
+  again = null;
   const my = ++token;
   player?.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -58,17 +100,38 @@ function line() {
   const done = new Promise<boolean>((res) => { resolve = res; });
   const finish = (ok: boolean) => {
     clearTimeout(timer);
-    if (settleCurrent === finish) settleCurrent = null;
+    if (settleCurrent === finish) { settleCurrent = null; clip = false; again = null; }
     resolve(ok);
   };
   settleCurrent = finish;
-  const watch = (secs: number) => { clearTimeout(timer); timer = setTimeout(() => finish(true), secs * 1000); };
-  return { done, finish, watch };
+  const watch = (secs: number) => {
+    clearTimeout(timer);
+    if (settleCurrent === finish) again = () => watch(secs);
+    timer = setTimeout(() => { if (!away()) finish(true); }, secs * 1000);
+  };
+  /** starts the player, as soon as the app is on the screen */
+  const start = (src: string, secs: number, my: number, failed: () => void) => {
+    const now = () => {
+      if (!player || my !== token) return;
+      clip = true;
+      player.src = src;
+      watch(secs);
+      // cut off because the app went away: it goes on later
+      player.play().catch(() => { if (!away()) failed(); });
+    };
+    if (away()) onScreen().then(now); else now();
+  };
+  return { done, finish, watch, start };
 }
 
 export function stop() {
   begin();
 }
+/** somebody is speaking, or the phone is listening: small children tap everything, and that must not cut it off */
+export const busy = () => settleCurrent !== null || listening;
+
+/** the sound machine that the first tap switched on; an iPhone keeps a new one silent until the next tap */
+export const soundMachine = () => ctx;
 
 export type WordTick = (index: number) => void;
 
@@ -119,7 +182,7 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
   const clean = normalize(text);
   const words = opts.words ?? clean.split(' ');
   const rate = opts.rate ?? 1;
-  const { done, finish, watch } = line();
+  const { done, finish, watch, start } = line();
   const reading = 0.8 + words.length * 0.35;
   if (muted || !player) {
     // sound off: still give the time to look at the words
@@ -132,6 +195,7 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
   const fail = () => {
     if (started || failed || my !== token) return;
     failed = true;
+    clip = false;
     watch(reading + 6);
     fallbackSpeak(clean, rate, words, opts.onWord, my).then(finish);
   };
@@ -145,24 +209,65 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
     watch(secs + 2);
   };
   player.onended = () => { if (my === token) finish(true); };
-  player.src = `${BASE}audio/${clipKey(clean, opts.voice)}.m4a`;
-  watch(8);
-  player.play().catch(fail);
+  start(`${BASE}audio/${clipKey(clean, opts.voice)}.m4a`, 8, my, fail);
   return done;
 }
 
+/** One word from a sentence: a comma belongs to the sentence, not to the word */
+export const sayWord = (t: string) => say(t.replace(/,/g, ''));
+
 /** Play the grown-up's recording of the child's name (stored on the device) */
 export function sayName(): Promise<boolean> {
-  if (!nameClip.url || !player || muted) return Promise.resolve(true);
+  return nameClip.url ? playUrl(nameClip.url) : Promise.resolve(true);
+}
+
+/** Play a recording made on this device */
+export function playUrl(url: string, secs = 6): Promise<boolean> {
+  if (!player || muted) return Promise.resolve(true);
   const my = begin();
-  const { done, finish, watch } = line();
+  const { done, finish, start } = line();
   const end = () => { if (my === token) finish(true); };
   player.onerror = end;
   player.onloadedmetadata = null;
   player.onended = end;
-  player.src = nameClip.url;
-  watch(6);
-  player.play().catch(end);
+  player.playbackRate = 1;
+  start(url, secs, my, end);
+  return done;
+}
+
+/**
+ * The child's own recording: without the silence around it, and loud enough even if he stood two steps away.
+ * If the phone cannot do that, the recording is simply played as it is.
+ */
+export async function playVoice(url: string, secs = 9): Promise<boolean> {
+  if (!ctx || muted) return playUrl(url, secs);
+  const c = ctx, before = token;
+  let sound: AudioBuffer;
+  try {
+    if (c.state !== 'running') await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 400))]);
+    sound = await c.decodeAudioData(await (await fetch(url)).arrayBuffer());
+    if (c.state !== 'running') throw new Error('asleep');
+  } catch { return before === token ? playUrl(url, secs) : false; }
+  if (before !== token) return false; // somebody else is talking already
+  const d = sound.getChannelData(0), step = Math.max(1, Math.round(sound.sampleRate * 0.03)), loud: number[] = [];
+  for (let i = 0; i < d.length; i += step) {
+    let sum = 0;
+    const n = Math.min(step, d.length - i);
+    for (let j = 0; j < n; j++) sum += d[i + j] ** 2;
+    loud.push(Math.sqrt(sum / n));
+  }
+  const peak = Math.max(...loud, 0.001), voiced = loud.map((v) => v > peak * 0.22);
+  const from = Math.max(0, voiced.indexOf(true) * 0.03 - 0.25), to = Math.min(sound.duration, (voiced.lastIndexOf(true) + 1) * 0.03 + 0.35);
+  const my = begin();
+  const { done, finish, watch } = line();
+  const src = c.createBufferSource(), vol = c.createGain(), soft = c.createDynamicsCompressor();
+  src.buffer = sound;
+  vol.gain.value = Math.max(1, Math.min(8, 0.25 / peak));
+  src.connect(vol).connect(soft).connect(c.destination);
+  src.onended = () => { if (my === token) finish(true); };
+  src.start(0, from, Math.max(0.2, to - from));
+  watch(to - from + 1.5);
+  done.then(() => { try { src.stop(); } catch { /* already over */ } });
   return done;
 }
 
@@ -171,7 +276,7 @@ export const currentToken = () => token;
 
 /* ---------- small synthesized sounds (no files needed) ---------- */
 function tone(freqs: number[], dur: number, type: OscillatorType = 'triangle', vol = 0.22) {
-  if (!ctx || muted) return;
+  if (!ctx || muted || away()) return;
   freqs.forEach((f, i) => {
     const o = ctx!.createOscillator();
     const g = ctx!.createGain();
@@ -194,7 +299,7 @@ export const sfx = {
   whoosh: () => tone([200, 400, 800], 0.06, 'sawtooth', 0.05),
   /** clap-like noise burst for chants */
   clap: () => {
-    if (!ctx || muted) return;
+    if (!ctx || muted || away()) return;
     const len = 0.08 * ctx.sampleRate;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
@@ -210,4 +315,20 @@ export const sfx = {
     s.start();
   },
   drum: () => tone([110, 70], 0.09, 'sine', 0.5),
+  /** your turn to talk */
+  ding: () => tone([1175, 1568], 0.09, 'sine', 0.2),
+  /** everything turns to ice */
+  ice: () => tone([1760, 1318, 880], 0.07, 'sine', 0.2),
+  tick: (loud = false) => tone([loud ? 1200 : 800], 0.035, 'square', loud ? 0.09 : 0.05),
+  /** one beat of the moving music; call it again and again with the next number */
+  beat: (i: number, how = 'hop') => {
+    const tune = [523, 659, 784, 659, 698, 880, 784, 587, 523, 659, 784, 1046, 880, 784, 659, 587];
+    if (how === 'still') { if (i % 8 === 0) tone([523, 440, 349], 0.35, 'sine', 0.1); return; }
+    if (how === 'sneak') { if (i % 2 === 0) tone([[196, 233, 261, 233][(i / 2) % 4]], 0.09, 'triangle', 0.2); return; }
+    if (how === 'slow' || how === 'grow') { if (i % 4 === 0) tone([[130, 165, 196, 165][(i / 4) % 4]], 0.4, 'sine', 0.3); return; }
+    if (how === 'stomp') { if (i % 4 === 0) tone([90, 60], 0.12, 'sine', 0.6); if (i % 4 === 2) tone([tune[(i / 2) % 16] / 2], 0.12, 'triangle', 0.16); return; }
+    if (i % 4 === 0) tone([110, 70], 0.07, 'sine', 0.45);
+    if (i % 4 === 2) sfx.clap();
+    if (i % 2 === 0) tone([tune[(i / 2) % 16]], 0.13, how === 'march' ? 'square' : 'triangle', how === 'march' ? 0.05 : 0.15);
+  },
 };

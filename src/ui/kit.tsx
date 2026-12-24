@@ -1,6 +1,6 @@
 import { motion, type TargetAndTransition, type Transition } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { say, sfx } from '../engine/audio';
+import { busy, onScreen, say, sayWord, sfx } from '../engine/audio';
 import { layout, type Prep, type Spot } from '../content/places';
 import type { Layer, MotionName, Scene, Sentence, Word } from '../content/types';
 
@@ -11,6 +11,22 @@ const BASE = import.meta.env.BASE_URL;
 const PLACEHOLDER: Record<string, string> = {
   'icon/star': '⭐',
   'icon/this': '👉',
+  'icon/plus': '➕',
+  'icon/dot': '⭐',
+  'icon/yesterday': '📖',
+  'icon/tomorrow': '🌙',
+  'icon/please': '🙏',
+  'icon/give': '🤲',
+  'icon/because': '💭',
+  'icon/first': '1️⃣',
+  'icon/then': '2️⃣',
+  'icon/last': '3️⃣',
+  'icon/walk': '👣',
+  'icon/yes': '👍',
+  'icon/no': '👎',
+  'icon/red': '🔴',
+  'icon/blue': '🔵',
+  'icon/yellow': '🟡',
 };
 const personal: Record<string, string> = {}; // art keys replaced on this device (child's own character pictures)
 /** pictures a grown-up may replace on the device with their own child's cartoon */
@@ -21,6 +37,15 @@ export function setPersonalArt(key: string, url: string | null) {
 }
 export const artUrl = (key: string) => personal[key] || `${BASE}art/${key}.webp`;
 
+/** where one to five things stand in a square: [left, bottom, size] in % */
+const MANY: Record<number, [number, number, number][]> = {
+  1: [[22, 0, 56]],
+  2: [[0, 0, 50], [50, 0, 50]],
+  3: [[0, 0, 48], [52, 0, 48], [26, 48, 48]],
+  4: [[2, 0, 46], [52, 0, 46], [2, 48, 46], [52, 48, 46]],
+  5: [[0, 0, 36], [32, 0, 36], [64, 0, 36], [14, 40, 36], [50, 40, 36]],
+};
+
 export const spotStyle = (s: Spot): React.CSSProperties => ({ left: `${s.x - s.s / 2}%`, bottom: `${s.b}%`, width: `${s.s}%`, zIndex: s.back ? 1 : 3, clipPath: s.clip ? `inset(-20% 0 ${s.clip}% 0)` : undefined });
 
 export function Pic({ k, className, style }: { k: string; className?: string; style?: React.CSSProperties }) {
@@ -30,14 +55,30 @@ export function Pic({ k, className, style }: { k: string; className?: string; st
     return <span className={`pic ph ${className || ''}`} style={style}>{PLACEHOLDER[k] || '❔'}</span>;
   }
   // pictures made of other pictures: "trio:a|b|c" (a group), "likes:kid|food" (a thought), and badges
-  const made = /^(trio|likes|like|yuck|can|cant|lost):(.+)$/.exec(k);
+  const made = /^(trio|likes|like|yuck|can|cant|lost|big|small|duo|have|near|far|shadow|was|now|will|ate|saw|went|why):(.+)$/.exec(k);
   if (made) {
     const [, kind, rest] = made;
-    const badge = { like: '😋', yuck: '🤢', can: '✅', cant: '❌', lost: '❓' }[kind];
+    const badge = { like: '😋', yuck: '🤢', can: '✅', cant: '❌', lost: '❓', saw: '👀' }[kind];
+    // Leo points at something near or far, eats it, sees it, or stands in a place
+    const parts = kind === 'near' || kind === 'far' || kind === 'saw' ? ['people/leo-point', rest] : kind === 'ate' ? ['people/leo-jump', rest] : rest.split('|');
+    if (kind === 'went' && parts.length < 2) parts.push('people/leo-wave');
     return (
       <span className={`pic made ${kind} ${className || ''}`} style={style}>
-        {rest.split('|').map((x, i) => <span key={i} className={`m${i}`}><Pic k={x} /></span>)}
+        {parts.map((x, i) => <span key={i} className={`m${i}`}><Pic k={x} /></span>)}
         {badge && <b>{badge}</b>}
+      </span>
+    );
+  }
+  // "step:1|leo-do/wash": a picture with its number
+  const step = /^step:(\d)\|(.+)$/.exec(k);
+  if (step) return <span className={`pic made step ${className || ''}`} style={style}><span className="m0"><Pic k={step[2]} /></span><em>{step[1]}</em></span>;
+  // "many:3|sticker/duck": one to five of the same thing
+  const many = /^many:(\d)\|(.+)$/.exec(k);
+  if (many) {
+    const spots = MANY[+many[1]];
+    return (
+      <span className={`pic made many ${className || ''}`} style={style}>
+        {spots.map(([x, b, s], i) => <span key={i} style={{ left: `${x}%`, bottom: `${b}%`, width: `${s}%`, zIndex: 5 - Math.round(b / 20) }}><Pic k={many[2]} /></span>)}
       </span>
     );
   }
@@ -111,7 +152,7 @@ export function WordCard({ w, last, end, lit, onClick, hidden, size = 'm', nopic
       style={{ visibility: hidden ? 'hidden' : 'visible' }}
       whileTap={{ scale: 0.92 }}
       animate={lit ? { y: -8, scale: 1.1 } : { y: 0, scale: 1 }}
-      onClick={onClick ?? (() => { sfx.tap(); say(w.t); })}
+      onClick={onClick ?? (() => { if (busy()) return; sfx.tap(); sayWord(w.t); })}
     >
       {!nopic && <span className="wpic">{w.pic ? <Pic k={w.pic} /> : null}</span>}
       <span className="wt">{w.t}{last ? end : ''}</span>
@@ -194,4 +235,5 @@ export function shuffle<T>(a: T[]): T[] {
   }
   return b;
 }
-export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** a pause; when the app is not on the screen, it lasts until he is back */
+export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)).then(onScreen);

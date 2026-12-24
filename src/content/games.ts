@@ -1,7 +1,7 @@
-import { text } from './build';
+import { S, text } from './build';
 import { itIs, nameOf, type Prep } from './places';
 import { MUM, draw, scene } from './practice';
-import type { Beat, Card, Day, GameData, SceneStory, Sentence, Voice, World } from './types';
+import type { Beat, Card, Day, GameData, SceneStory, Sentence, Size, Voice, World } from './types';
 
 /*
  * The one-of-a-kind games of Unit 2 onwards. Each builder returns a scene with one `game` beat;
@@ -10,6 +10,7 @@ import type { Beat, Card, Day, GameData, SceneStory, Sentence, Voice, World } fr
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
+export const NUM = ['', 'one', 'two', 'three', 'four', 'five'];
 export const SAY = {
   spot: 'Listen! Look at the two stages!',
   serve: 'Listen to the order, please!',
@@ -32,8 +33,17 @@ export const SAY = {
   detectEnd: 'We found everything! Great detective!',
   blank: 'Oh no! A word is missing! Help me!',
   blankSay: (s: Sentence) => `${s.words.map((w) => (w.r === 'where' ? 'hmm' : w.t)).join(' ').replace(' hmm ', ', hmm, ')}!`,
-  count: 'Five! Four! Three! Two! One! Tap the rocket!',
+  countdown: 'Five! Four! Three! Two! One! Tap the rocket!',
   fly: 'Wow! We are flying!',
+  count: (n: number, one: string, many: string) => `Give me ${NUM[n]} ${n > 1 ? many : one}, please!`,
+  machineFree: 'Now you choose! Make any toy!',
+  bus: (a: string, b: string) => `The ${a} and the ${b}, get on the bus!`,
+  busEnd: 'Beep, beep! Let’s go!',
+  fish: 'Tap a fish, and it talks! Which one is right?',
+  missing: 'Look at the table! Remember everything!',
+  gone: 'Oh! What is missing?',
+  chat: 'Let’s talk! You can say anything!',
+  chatEnd: 'I love talking with you!',
 };
 export const CAPTION: Record<string, string> = {
   spot: 'One, or many?',
@@ -47,6 +57,12 @@ export const CAPTION: Record<string, string> = {
   torch: 'Who is in the dark forest?',
   detect: 'You are a detective now!',
   blank: 'The rocket needs fuel!',
+  count: 'Snack time! Let’s count!',
+  machine: 'The toy machine! Beep, boop!',
+  bus: 'Who gets on the bus?',
+  fish: 'Let’s go fishing!',
+  missing: 'Magic! Something is gone!',
+  chat: 'Chat time!',
 };
 
 const play = (world: World, key: string, game: GameData): SceneStory => {
@@ -188,6 +204,83 @@ export function blankEpisode(day: Day, world: World, rounds = 5): SceneStory {
   });
 }
 
+/** the host talks with the child; there is no wrong answer */
+export const chatEpisode = (day: Day, world: World): SceneStory => play(world, 'chat', { g: 'chat', turns: day.chat! });
+
+/** "Give me three apples, please!": the counting itself is the game */
+export function countEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const ns = shuffle([2, 3, 4, 5]);
+  return play(world, 'count', {
+    g: 'count',
+    rounds: shuffle(day.snacks!).slice(0, rounds).map(([one, many, art], i) => {
+      const n = i === 1 ? 1 : ns[i];
+      return { s: snack(n, one, many, art), card: `count-${one}`, say: SAY.count(n, one, many), n, art };
+    }),
+  });
+}
+const snack = (n: number, one: string, many: string, art: string) => S(`${NUM[n][0].toUpperCase()}${NUM[n].slice(1)}:desc@many;${n}|icon/dot ${(n > 1 ? many : one).replace(' ', '_')}:thing@${art}`, '!');
+
+/** the toy machine: two choices (size, colour) make one toy */
+export function machineEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const seen = new Set<string>();
+  const picks = shuffle(day.cards).filter((c) => { const t = c.thing!.value!.split(' ')[2]; return !seen.has(t) && seen.add(t); }).slice(0, rounds);
+  const T = day.toy!;
+  return play(world, 'machine', {
+    g: 'machine',
+    make: T.make,
+    rounds: [
+      ...picks.map((c) => {
+        const [size, colour, thing] = c.thing!.value!.split(' ');
+        return { s: c.s, card: c.id, say: makeLine(c), thing, size: size as Size, colour, colours: shuffle([colour, ...shuffle(T.colours.filter((x) => x !== colour)).slice(0, 2)]) };
+      }),
+      { s: Object.values(T.make)[0], card: '', say: SAY.machineFree, thing: T.thing, colours: T.colours },
+    ],
+  });
+}
+const makeLine = (c: Card) => `Make a ${c.thing!.value}!`;
+
+/** hear two names, find both in the queue */
+export function busEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const all = shuffle(day.cards);
+  const who = [...new Map(all.flatMap((c) => two(c)).map((x) => [x.name, x])).values()];
+  return play(world, 'bus', {
+    g: 'bus',
+    rounds: all.slice(0, rounds).map((c) => {
+      const pair = two(c);
+      return { s: c.s, card: c.id, say: SAY.bus(pair[0].name, pair[1].name), two: pair.map((x) => x.name), crowd: shuffle([...pair, ...shuffle(who.filter((x) => !pair.some((p) => p.name === x.name))).slice(0, 2)]) };
+    }),
+  });
+}
+const two = (c: Card) => { const n = c.thing!.value!.split('+'); return c.thing!.art.slice(4).split('|').map((art, i) => ({ name: n[i], art })); };
+
+/** review the other way round: the picture is given, the sentences are the choices */
+export function fishEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const lists = day.review!.map((l) => shuffle(l));
+  return play(world, 'fish', {
+    g: 'fish',
+    rounds: Array.from({ length: rounds }, (_, i) => {
+      const l = lists[i % lists.length], c = l.pop()!;
+      const pool = day.review![i % lists.length].filter((x) => x.s.id !== c.s.id);
+      const twin = pool.find((x) => x.thing!.pair === c.thing!.pair);
+      const wrong = [twin, ...shuffle(pool.filter((x) => x !== twin))].filter((x): x is Card => !!x).slice(0, 2);
+      const colours = shuffle(['red', 'blue', 'yellow', 'green']);
+      return { s: c.s, card: c.id, art: c.thing!.art, fish: shuffle([c, ...wrong]).map((x, k) => ({ colour: colours[k], s: x.s })) };
+    }),
+  });
+}
+
+/** four things on the table; one goes, and Leo has it */
+export function missingEpisode(day: Day, world: World, rounds = 4): SceneStory {
+  const all = shuffle(day.cards);
+  return play(world, 'missing', {
+    g: 'missing',
+    rounds: all.slice(0, rounds).map((c, i) => {
+      const things = shuffle([c, ...shuffle(all.filter((x) => x !== c)).slice(0, i ? 3 : 2)]).map((x) => ({ name: x.thing!.value!, art: x.thing!.art.split('|')[1] }));
+      return { s: c.s, card: c.id, things, gone: c.thing!.value! };
+    }),
+  });
+}
+
 /** everything these games can say */
 export function gameLines(day: Day): [string, Voice][] {
   const H = day.world!.cast.host.voice, K = day.world!.cast.kid.voice;
@@ -210,10 +303,24 @@ export function gameLines(day: Day): [string, Voice][] {
     day.room!.forEach((r) => r.preps.forEach((p) => both(itIs(p, r.art))));
   }
   if (has('blank')) {
-    out.push([SAY.blank, H], [SAY.count, H], [SAY.fly, H]);
+    out.push([SAY.blank, H], [SAY.countdown, H], [SAY.fly, H]);
     day.review!.flat().forEach((c) => { if (c.thing!.art.startsWith('pos:')) { both(c.s); out.push([SAY.blankSay(c.s), H]); } });
     ['on', 'in', 'under', 'next to', 'behind'].forEach((p) => out.push([p, 'hoot']));
   }
+  if (day.chat) { out.push([SAY.chat, H], [SAY.chatEnd, H]); day.chat.forEach((t) => out.push([t.q, H], [t.re, H], [t.hint, K])); }
+  if (has('count')) {
+    NUM.slice(1).forEach((n) => out.push([n, 'hoot']));
+    day.snacks!.forEach(([one, many, art]) => [1, 2, 3, 4, 5].forEach((n) => { const s = snack(n, one, many, art); out.push([SAY.count(n, one, many), H], [text(s), K], ...s.words.map((w): [string, Voice] => [w.t, 'hoot'])); }));
+  }
+  if (has('machine')) {
+    out.push([SAY.machineFree, H]);
+    day.cards.forEach((c) => { out.push([makeLine(c), H], [text(c.s), K]); });
+    Object.values(day.toy!.make).forEach((s) => out.push([text(s), K]));
+    ['big', 'small', ...day.toy!.colours].forEach((w) => out.push([w, 'hoot']));
+  }
+  if (has('bus')) { out.push([SAY.busEnd, H]); day.cards.forEach((c) => { const [a, b] = two(c); out.push([SAY.bus(a.name, b.name), H], [text(c.s), K], [a.name, 'hoot'], [b.name, 'hoot']); }); }
+  if (has('fish')) { out.push([SAY.fish, H]); day.review!.flat().forEach((c) => out.push([text(c.s), 'hoot'], [text(c.s), K])); }
+  if (has('missing')) { out.push([SAY.missing, H], [SAY.gone, H]); day.cards.forEach((c) => out.push([text(c.s), K], [c.thing!.value!, 'hoot'])); }
   if (out.length) out.push([MUM.oops, H]);
   return out;
 }

@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc -b",
     "voice": "tsx scripts/voice.ts",
+    "check": "tsx scripts/check.ts",
     "art": "python3 scripts/slice_sheet.py"
   },
   "dependencies": {

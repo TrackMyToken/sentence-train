@@ -18,6 +18,26 @@ import { d17 } from './days/d17';
 import { d18 } from './days/d18';
 import { d19 } from './days/d19';
 import { d20 } from './days/d20';
+import { d21 } from './days/d21';
+import { d22 } from './days/d22';
+import { d23 } from './days/d23';
+import { d24 } from './days/d24';
+import { d25 } from './days/d25';
+import { d26 } from './days/d26';
+import { d27 } from './days/d27';
+import { d28 } from './days/d28';
+import { d29 } from './days/d29';
+import { d30 } from './days/d30';
+import { d31 } from './days/d31';
+import { d32 } from './days/d32';
+import { d33 } from './days/d33';
+import { d34 } from './days/d34';
+import { d35 } from './days/d35';
+import { d36 } from './days/d36';
+import { d37 } from './days/d37';
+import { d38 } from './days/d38';
+import { d39 } from './days/d39';
+import { d40 } from './days/d40';
 import type { Day, Unit } from './types';
 
 export const UNITS: Unit[] = [
@@ -30,7 +50,9 @@ export const UNITS: Unit[] = [
 ];
 
 /** days that are built; the map shows the rest of the course as "coming soon" */
-export const DAYS: Day[] = [d01, d02, d03, d04, d05, d06, d07, d08, d09, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20];
+export const DAYS: Day[] = [d01, d02, d03, d04, d05, d06, d07, d08, d09, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25,
+  d26, d27, d28, d29, d30, d31, d32, d33, d34, d35,
+  d36, d37, d38, d39, d40];
 
 /** planned course, so the map can show the whole path */
 export const PLAN: { unit: number; title: string }[] = [

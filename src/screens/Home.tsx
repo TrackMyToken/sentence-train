@@ -6,10 +6,12 @@ import { DAYS, PLAN, UNITS } from '../content/course';
 import { L } from '../content/lines';
 import { Big, Owl, Pic } from '../ui/kit';
 
-export function Home({ onPlay, onStickers, onGrownups }: { onPlay: (dayId: string) => void; onStickers: () => void; onGrownups: () => void }) {
+export function Home({ onPlay, onVisit, onStickers, onGrownups }: { onPlay: (dayId: string) => void; onVisit: (dayId: string) => void; onStickers: () => void; onGrownups: () => void }) {
   const p = useProgress();
   const next = DAYS.find((d) => !p.done[d.id]) || DAYS[DAYS.length - 1];
   const doneCount = Object.keys(p.done).length;
+  // friends he has met can be visited again for a little talk, newest first
+  const friends = DAYS.filter((d) => d.chat && d.world && d.scene?.cast?.host.id !== 'mum' && p.done[d.id]).reverse();
 
   useEffect(() => {
     if (p.lastDay) say(L.welcomeBack);
@@ -33,6 +35,19 @@ export function Home({ onPlay, onStickers, onGrownups }: { onPlay: (dayId: strin
         </div>
         <Big onClick={() => onPlay(next.id)}>▶ Play</Big>
       </motion.section>
+
+      {friends.length > 0 && (
+        <section className="friends">
+          <b>💬 Talk with a friend</b>
+          <div>
+            {friends.map((d) => (
+              <button key={d.id} aria-label={`Talk with ${d.scene!.cast!.host.id}`} onClick={() => onVisit(d.id)}>
+                <Pic k={`people/${d.scene!.cast!.host.id}-stand`} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="path">
         {PLAN.map((d, i) => {

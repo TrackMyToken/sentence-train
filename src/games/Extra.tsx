@@ -1,89 +1,19 @@
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { say, sfx } from '../engine/audio';
 import { MUM } from '../content/practice';
-import { SAY } from '../content/games';
+import { text } from '../content/build';
+import { MoveGame } from './Move';
+import { Mic } from './Talk';
+import { MoreGame } from './More';
+import { Panel, useLive, useRounds, wobble, type GameApi, type Props } from './rounds';
+export type { GameApi } from './rounds';
+import { NUM, SAY } from '../content/games';
 import { PRAISE } from '../content/lines';
-import type { Furniture, GameData, Sentence } from '../content/types';
+import type { Furniture, GameData, Size } from '../content/types';
 import { layout, PREP_ART, type Prep } from '../content/places';
 import { Big, Pic, WordCard, pick, shuffle, spotStyle, wait } from '../ui/kit';
-
-type Line = Sentence | string;
-/** what a game may do with the scene around it */
-export interface GameApi {
-  stage: HTMLElement;
-  /** the host / the kid character says a line in a bubble, then the bubble goes away */
-  host: (l: Line) => Promise<unknown>;
-  kid: (l: Line, jump?: boolean) => Promise<unknown>;
-  record: (card: string, ok: boolean) => void;
-  done: () => void;
-}
-type Of<G extends GameData['g']> = Extract<GameData, { g: G }>;
-interface Props<G extends GameData['g']> { d: Of<G>; api: GameApi }
-
-/** false once the game has left the screen */
-function useLive() {
-  const live = useRef(true);
-  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  return live;
-}
-const wobble = (on: boolean) => (on ? { animate: { rotate: [-5, 5], scale: 1.1 }, transition: { duration: 0.35, repeat: Infinity, repeatType: 'mirror' as const } } : { animate: { rotate: 0, scale: 1 }, transition: { duration: 0.15 } });
-
-/**
- * Rounds with one right answer: the host says the sentence, the child picks,
- * a wrong pick gets "Listen again", and after two the right one wobbles.
- */
-function useRounds<R extends { s: Sentence; card: string }>(rounds: R[], api: GameApi, intro: string, opts: { say?: (r: R) => Line; end?: () => Promise<unknown> | void } = {}) {
-  const live = useLive();
-  const [n, setN] = useState(0);
-  const [misses, setMisses] = useState(0);
-  const [busy, setBusy] = useState(true);
-  const [won, setWon] = useState(false);
-  const gate = useRef(true);
-  const lock = (b: boolean) => { gate.current = b; setBusy(b); };
-  const ask = (k: number) => api.host(opts.say ? opts.say(rounds[k]) : rounds[k].s);
-  useEffect(() => {
-    (async () => { if (intro) await api.host(intro); if (!live.current) return; lock(false); await ask(0); })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const answer = async (ok: boolean) => {
-    if (gate.current) return;
-    lock(true);
-    if (!ok) {
-      setMisses((m) => m + 1);
-      sfx.oops();
-      await api.host(MUM.oops);
-      if (!live.current) return;
-      lock(false);
-      await ask(n);
-      return;
-    }
-    sfx.yay();
-    setWon(true);
-    api.record(rounds[n].card, !misses);
-    await say(pick(PRAISE));
-    if (!live.current) return;
-    await api.kid(rounds[n].s, true);
-    await wait(500);
-    if (!live.current) return;
-    if (n + 1 === rounds.length) { if (opts.end) await opts.end(); else api.done(); return; }
-    setWon(false); setMisses(0); setN(n + 1);
-    await wait(350);
-    if (!live.current) return;
-    lock(false);
-    ask(n + 1);
-  };
-  return { n, r: rounds[n], misses, busy, won, hint: misses > 1 && !won, answer, hear: () => { if (!gate.current) ask(n); } };
-}
-
-const Panel = ({ q, children, hear }: { q: string; children?: ReactNode; hear?: () => void }) => (
-  <div className="ask">
-    <div className="askq">{q}</div>
-    {children}
-    {hear && <div className="actions"><Big kind="soft" onClick={hear}>🔊 Hear it</Big></div>}
-  </div>
-);
 
 /** two stages in the disco: one dancer, or many? */
 function Spot({ d, api }: Props<'spot'>) {
@@ -204,7 +134,7 @@ function Taste({ d, api }: Props<'taste'>) {
   return (
     <>
       {createPortal(end ? (
-        <div className="plate">{(liked.length ? liked : ['food/water']).map((a, i) => liked.length ? <motion.span key={a} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: i * 0.2 }}><Pic k={a} /></motion.span> : <b key={a}>🍽️</b>)}</div>
+        <div className="plate">{(liked.length ? liked : ['empty']).map((a, i) => liked.length ? <motion.span key={a} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: i * 0.2 }}><Pic k={a} /></motion.span> : <b key={a}>🍽️</b>)}</div>
       ) : (
         <motion.div key={n} className="dish" initial={{ y: -120, opacity: 0 }} animate={pickd === 'like' ? { y: 0, opacity: 1, scale: [1, 1.3, 1.15] } : pickd ? { x: 180, y: -60, rotate: 200, opacity: 0 } : { y: 0, opacity: 1 }} transition={{ duration: 0.6 }}>
           <Pic k={r.art} />{pickd === 'like' && <b className="heart">❤️</b>}
@@ -513,7 +443,7 @@ function Detect({ d, api }: Props<'detect'>) {
 function Blank({ d, api }: Props<'blank'>) {
   const live = useLive();
   const [fly, setFly] = useState<'' | 'ready' | 'up'>('');
-  const g = useRounds(d.rounds, api, SAY.blank, { say: (r) => r.said, end: async () => { await api.host(SAY.count); setFly('ready'); } });
+  const g = useRounds(d.rounds, api, SAY.blank, { say: (r) => r.said, end: async () => { await api.host(SAY.countdown); setFly('ready'); } });
   const fuel = fly ? d.rounds.length : g.n + (g.won ? 1 : 0);
   const choose = async (p: Prep) => {
     if (g.busy) return;
@@ -549,6 +479,250 @@ function Blank({ d, api }: Props<'blank'>) {
   );
 }
 
+/** chat time: the host asks, the child answers aloud and hears himself, the host answers back */
+function Chat({ d, api }: Props<'chat'>) {
+  const live = useLive();
+  const [n, setN] = useState(0);
+  const [busy, setBusy] = useState(true);
+  const t = d.turns[n];
+  useEffect(() => {
+    (async () => {
+      setBusy(true);
+      if (!n) await api.host(SAY.chat);
+      if (!live.current) return;
+      await api.host(d.turns[n].q);
+      if (live.current) setBusy(false);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  const next = async () => {
+    if (busy) return;
+    setBusy(true);
+    sfx.yay();
+    await api.host(t.re);
+    if (!live.current) return;
+    if (n + 1 < d.turns.length) { setN(n + 1); return; }
+    await api.host(SAY.chatEnd);
+    await wait(500);
+    if (live.current) api.done();
+  };
+  // the phone stops listening while somebody talks
+  const help = async () => { if (busy) return; setBusy(true); await api.kid(t.hint); if (live.current) setBusy(false); };
+  const again = async () => { if (busy) return; setBusy(true); await api.host(t.q); if (live.current) setBusy(false); };
+  return (
+    <>
+      {createPortal(<motion.div key={n} className="clue8 wide" initial={{ scale: 0 }} animate={{ scale: 1 }}><Pic k={t.art} /></motion.div>, api.stage)}
+      <Panel q="💬 You talk now!">
+        <Mic disabled={busy} onSaid={next} help={help} />
+        <div className="actions">
+          <Big kind="soft" onClick={again}>🔊 Again</Big>
+          <Big kind="soft" onClick={help}>💡 Leo helps</Big>
+          <Big kind="soft" onClick={next}>➡️ Next</Big>
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** count snacks into the basket: every tap says the next number */
+function Count({ d, api }: Props<'count'>) {
+  const g = useRounds(d.rounds, api, '', { say: (r) => r.say });
+  const [taken, setTaken] = useState<number[]>([]);
+  useEffect(() => setTaken([]), [g.n, g.misses]);
+  const take = (i: number) => {
+    if (g.busy || taken.includes(i)) return;
+    sfx.pop();
+    say(NUM[taken.length + 1]);
+    setTaken([...taken, i]);
+  };
+  return (
+    <>
+      {createPortal(<div className="basket8">
+        {/* after two misses, empty places show how many */}
+        {Array.from({ length: Math.max(taken.length, g.hint ? g.r.n : 0) }, (_, i) => (
+          <motion.span key={`${g.n}-${i}`} className={i < taken.length ? '' : 'slot8'} style={{ left: `${[8, 34, 60, 20, 48][i]}%`, bottom: `${i < 3 ? 40 : 62}%` }} initial={{ y: 90, scale: 1.6 }} animate={{ y: 0, scale: 1 }}>{i < taken.length && <Pic k={g.r.art} />}</motion.span>
+        ))}
+        <span className="front8"><Pic k="prop/basket" /></span>
+      </div>, api.stage)}
+      <Panel q="🧺 Count them in!">
+        <div className="acts n5">
+          {[0, 1, 2, 3, 4].map((i) => <motion.button key={g.n + '-' + i} aria-label={`snack ${i + 1}`} className={`actb ${taken.includes(i) ? 'gone' : ''}`} whileTap={{ scale: 0.88 }} onClick={() => take(i)}><Pic k={g.r.art} /></motion.button>)}
+        </div>
+        <div className="actions">
+          <Big kind="soft" onClick={g.hear}>🔊 Hear it</Big>
+          <Big onClick={() => { if (taken.length) g.answer(taken.length === g.r.n); }}>✅ Done!</Big>
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** pick a size and a colour; the machine shakes and the toy comes out */
+function Machine({ d, api }: Props<'machine'>) {
+  const live = useLive();
+  const [n, setN] = useState(0);
+  const [size, setSize] = useState<Size | ''>('');
+  const [colour, setColour] = useState('');
+  const [misses, setMisses] = useState(0);
+  const [phase, setPhase] = useState<'wait' | 'pick' | 'shake' | 'out'>('wait');
+  const r = d.rounds[n];
+  const free = !r.size;
+  useEffect(() => {
+    setSize(''); setColour(''); setMisses(0);
+    setPhase('pick');
+    api.host(d.rounds[n].say);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  const run = async (s: Size, c: string) => {
+    setPhase('shake');
+    for (let i = 0; i < 3; i++) { sfx.clap(); await wait(260); }
+    if (!live.current) return;
+    sfx.pop();
+    setPhase('out');
+    if (!free && (s !== r.size || c !== r.colour)) {
+      await wait(500);
+      sfx.oops();
+      await api.host(MUM.oops);
+      if (!live.current) return;
+      setMisses((m) => m + 1); setSize(''); setColour(''); setPhase('pick');
+      await api.host(r.say);
+      return;
+    }
+    sfx.yay();
+    if (!free) api.record(r.card, !misses);
+    await say(pick(PRAISE));
+    if (!live.current) return;
+    await api.kid(free ? d.make[`${s} ${c}`] : r.s, true);
+    await wait(700);
+    if (!live.current) return;
+    if (n + 1 < d.rounds.length) setN(n + 1); else api.done();
+  };
+  const choose = async (s: Size | '', c: string, word: string) => {
+    if (phase !== 'pick') return;
+    sfx.tap();
+    setSize(s); setColour(c);
+    if (!s || !c) { say(word); return; }
+    setPhase('shake');
+    await say(word);
+    if (live.current) run(s, c);
+  };
+  const hint = misses > 1 && phase === 'pick';
+  return (
+    <>
+      {createPortal(<>
+        <motion.div className="machine8" animate={phase === 'shake' ? { rotate: [-4, 4], x: [-3, 3] } : { rotate: 0, x: 0 }} transition={phase === 'shake' ? { duration: 0.1, repeat: Infinity, repeatType: 'mirror' } : { duration: 0.1 }}><Pic k="prop/machine" /></motion.div>
+        <div className="made8">
+          {phase === 'out' ? <motion.div key={n + size + colour} initial={{ x: -90, scale: 0.1 }} animate={{ x: 0, scale: 1 }}><Pic k={`${size}:paint/${r.thing}-${colour}`} /></motion.div> : <div className="blank8"><Pic k={`big:paint/${r.thing}`} /></div>}
+        </div>
+      </>, api.stage)}
+      <Panel q={free ? '✨ You choose!' : '⚙️ Pick the size and the colour!'} hear={() => { if (phase === 'pick') api.host(r.say); }}>
+        <div className="acts n2">
+          {(['big', 'small'] as Size[]).map((s) => <motion.button key={s} aria-label={s} className={`actb size8 ${size === s ? 'on8' : ''}`} {...wobble(hint && s === r.size)} onClick={() => choose(s, colour, s)}><Pic k={`${s}:paint/${r.thing}`} /></motion.button>)}
+        </div>
+        <div className={`acts n${r.colours.length}`}>
+          {r.colours.map((c) => <motion.button key={c} aria-label={c} className={`actb pot8 ${colour === c ? 'on8' : ''}`} {...wobble(hint && c === r.colour)} onClick={() => choose(size, c, c)}><Pic k={`paint/pot-${c}`} /></motion.button>)}
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** two of the four friends in the queue get on the open bus */
+function Bus({ d, api }: Props<'bus'>) {
+  const live = useLive();
+  const [on, setOn] = useState<string[]>([]);
+  const [away, setAway] = useState(false);
+  const g = useRounds(d.rounds, api, '', { say: (r) => r.say, end: async () => { setAway(true); sfx.whoosh(); await api.host(SAY.busEnd); await wait(1200); if (live.current) api.done(); } });
+  useEffect(() => setOn([]), [g.n]);
+  const board = (name: string) => {
+    if (g.busy || on.includes(name)) return;
+    if (!g.r.two.includes(name)) { g.answer(false); return; }
+    sfx.pop();
+    const now = [...on, name];
+    setOn(now);
+    if (now.length === 2) g.answer(true); else say(name);
+  };
+  return (
+    <>
+      {createPortal(<motion.div className="bus8" animate={away ? { x: '-190%' } : { x: 0, y: g.won ? [0, -4] : 0 }} transition={away ? { duration: 2.4, ease: 'easeIn' } : { duration: 0.2, repeat: g.won ? Infinity : 0, repeatType: 'mirror' }}>
+        {on.map((name, i) => <motion.span key={g.n + name} style={{ left: `${20 + i * 32}%` }} initial={{ y: 120, scale: 1.4 }} animate={{ y: 0, scale: 1 }}><Pic k={g.r.crowd.find((c) => c.name === name)?.art ?? 'icon/star'} /></motion.span>)}
+        <span className="front8"><Pic k="prop/openbus" /></span>
+      </motion.div>, api.stage)}
+      <Panel q={on.length === 1 ? '🚌 And who else?' : '🚌 Tap two friends!'} hear={g.hear}>
+        <div className="acts n4">
+          {g.r.crowd.map((c) => <motion.button key={g.n + c.name} aria-label={c.name} className={`actb ${on.includes(c.name) ? 'gone' : ''}`} whileTap={{ scale: 0.88 }} {...wobble(g.hint && g.r.two.includes(c.name))} onClick={() => board(c.name)}><Pic k={c.art} /></motion.button>)}
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** three talking fish: tap to hear, then catch the one that fits the picture */
+function Fishing({ d, api }: Props<'fish'>) {
+  const [sel, setSel] = useState(-1);
+  const g = useRounds(d.rounds, api, SAY.fish, { say: () => '' });
+  useEffect(() => setSel(-1), [g.n, g.misses]);
+  const listen = (i: number) => {
+    if (g.busy) return;
+    sfx.pop();
+    setSel(i);
+    say(text(g.r.fish[i].s));
+  };
+  const right = g.r.fish.findIndex((f) => f.s.id === g.r.s.id);
+  return (
+    <>
+      {createPortal(<div className="clue8 wide"><Pic k={g.r.art} /></div>, api.stage)}
+      <Panel q="🐟 Tap and listen!">
+        <div className="pond8">
+          {g.r.fish.map((f, i) => (
+            <motion.button key={g.n + '-' + i} aria-label={`fish ${i + 1}`} className={`fish8 ${sel === i ? 'on8' : ''}`} animate={g.won && i === right ? { y: -170, rotate: -80 } : { x: [-7, 7], y: 0, rotate: g.hint && i === right ? [-8, 8] : 0, scale: sel === i ? 1.12 : 1 }} transition={g.won && i === right ? { duration: 0.7 } : { x: { duration: 1.3 + i * 0.3, repeat: Infinity, repeatType: 'mirror' }, rotate: { duration: 0.35, repeat: Infinity, repeatType: 'mirror' } }} onClick={() => listen(i)}>
+              <Pic k={`paint/fish-${f.colour}`} />{sel === i && <b>🔊</b>}
+            </motion.button>
+          ))}
+        </div>
+        <div className="actions"><Big disabled={sel < 0 || g.busy} onClick={() => { if (sel >= 0) g.answer(sel === right); }}>🎣 Catch this one!</Big></div>
+      </Panel>
+    </>
+  );
+}
+
+/** things on a table, a cloth, one is gone */
+function Missing({ d, api }: Props<'missing'>) {
+  const live = useLive();
+  const [phase, setPhase] = useState<'look' | 'cloth' | 'ask'>('look');
+  const g = useRounds(d.rounds, api, '', { say: () => '' });
+  const show = async (first: boolean) => {
+    setPhase('look');
+    if (first) await api.host(SAY.missing);
+    for (const t of g.r.things) { if (!live.current) return; await say(t.name); await wait(250); }
+    await wait(900);
+    if (!live.current) return;
+    setPhase('cloth'); sfx.whoosh();
+    await wait(1300);
+    if (!live.current) return;
+    setPhase('ask'); sfx.pop();
+    await api.host(SAY.gone);
+  };
+  useEffect(() => { show(g.n === 0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [g.n]);
+  const opts = useMemo(() => shuffle(g.r.things), [g.r]);
+  const wide = 56 / g.r.things.length;
+  return (
+    <>
+      {createPortal(<div className="desk8">
+        {g.r.things.map((t, i) => <span key={g.n + t.name} style={{ left: `${22 + i * wide}%`, width: `${wide}%` }} className={phase === 'ask' && t.name === g.r.gone && !g.won ? 'q8' : ''}>{phase === 'ask' && t.name === g.r.gone && !g.won ? '❓' : <Pic k={t.art} />}</span>)}
+        <motion.i initial={false} animate={{ y: phase === 'cloth' ? '0%' : '-130%' }} transition={{ duration: 0.45 }}>✨</motion.i>
+      </div>, api.stage)}
+      {phase !== 'ask' ? <Panel q={phase === 'look' ? '👀 Look and remember!' : '✨ Abracadabra!'} /> : (
+        <Panel q="🤔 What is missing?" hear={() => { if (!g.busy) api.host(SAY.gone); }}>
+          <div className={`acts n${opts.length}`}>
+            {opts.map((t) => <motion.button key={g.n + t.name} aria-label={t.name} className="actb" whileTap={{ scale: 0.88 }} {...wobble(g.hint && t.name === g.r.gone)} onClick={() => g.answer(t.name === g.r.gone)}><Pic k={t.art} /></motion.button>)}
+          </div>
+        </Panel>
+      )}
+    </>
+  );
+}
+
 export function ExtraGame({ game, api }: { game: GameData; api: GameApi }) {
   switch (game.g) {
     case 'spot': return <Spot d={game} api={api} />;
@@ -557,10 +731,18 @@ export function ExtraGame({ game, api }: { game: GameData; api: GameApi }) {
     case 'taste': return <Taste d={game} api={api} />;
     case 'lunch': return <Lunch d={game} api={api} />;
     case 'doit': return <DoIt d={game} api={api} />;
+    case 'move': return <MoveGame d={game} api={api} />;
     case 'memory': return <Memory d={game} api={api} />;
     case 'put': return <Put d={game} api={api} />;
     case 'torch': return <Torch d={game} api={api} />;
     case 'detect': return <Detect d={game} api={api} />;
     case 'blank': return <Blank d={game} api={api} />;
+    case 'chat': return <Chat d={game} api={api} />;
+    case 'count': return <Count d={game} api={api} />;
+    case 'machine': return <Machine d={game} api={api} />;
+    case 'bus': return <Bus d={game} api={api} />;
+    case 'fish': return <Fishing d={game} api={api} />;
+    case 'missing': return <Missing d={game} api={api} />;
+    default: return <MoreGame game={game} api={api} />;
   }
 }
