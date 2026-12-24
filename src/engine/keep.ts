@@ -14,7 +14,8 @@ async function whole(url: string) {
 }
 
 function pump() {
-  while (running < 5 && queue.length) {
+  // every file needs about a quarter of a second, alone or in company: ten at a time, and a new lesson is there in 15 seconds
+  while (running < 10 && queue.length) {
     const url = queue.shift()!;
     running++;
     // no internet: it is tried again the next time somebody needs it

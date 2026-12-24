@@ -708,6 +708,8 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .push5 { position: relative; padding-top: 34px; } .push5 > b { position: absolute; left: 0; right: 0; top: -4px; text-align: center; font-size: 34px; line-height: 1; } .push5 .work5 { width: min(46%, 160px); margin-bottom: 10px; }
 .work5.still > strong { position: absolute; right: -34%; top: 26%; font-size: 64px; line-height: 1; color: #fff; }
 .fit5 { position: absolute; left: 33%; bottom: 2%; width: 36%; z-index: 6; } .fit5 > .pic { width: 100%; }
+/* the hat is what she asks about: it stays below her speech bubble */
+.fit5.hat { left: 37%; width: 28%; }
 .fit5 > b { position: absolute; line-height: 1; z-index: 3; } .fit5 > .steam5 { top: 42%; font-size: 7cqw; }
 .hat5 { position: absolute; left: 50%; translate: -50% 0; z-index: 3; transition: width .1s, bottom .1s; } .hat5 .pic { width: 100%; }
 .wool5 > i, .wool5 > u { position: absolute; background: repeating-linear-gradient(0deg, #ff5a3c 0 7px, #ffe9c9 7px 14px); box-shadow: 0 0 0 1.5px #7b2d1b; }

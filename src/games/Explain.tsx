@@ -193,7 +193,7 @@ function Fitting({ d, api }: Props<'fit'>) {
       {createPortal(
         <motion.div key={n} className={`fit5 ${r.kind}`} initial={{ x: 260 }} animate={phase === 'right' ? { x: 0, y: [0, -10] } : { x: 0, y: 0 }} transition={phase === 'right' ? { y: { duration: 0.3, ...mirror } } : { duration: 0.7 }}>
           <Pic k={`${r.who}-${pose}`} />
-          {r.kind === 'hat' && <span className="hat5" style={{ width: `${Math.max(9, 44 * size ** 0.8)}%`, bottom: `${82 - Math.max(0, size - 1) * 10}%` }}><Pic k="sticker/hat" /></span>}
+          {r.kind === 'hat' && <span className="hat5" style={{ width: `${size < 1 ? 15 + 29 * size : 44 * size ** 0.8}%`, bottom: `${82 - Math.max(0, size - 1) * 10}%` }}><Pic k="sticker/hat" /></span>}
           {r.kind === 'scarf' && <span className="wool5"><i /><u style={{ height: `${3 + v * 0.5}%` }} /></span>}
           {r.kind === 'loud' && <><span className="box5"><motion.span key={Math.round(v / 10)} animate={{ scale: [1, 1 + v / 260] }} transition={{ duration: 0.22, ...mirror }}><Pic k="prop/speaker" /></motion.span></span>{[0, 1, 2, 3].map((i) => <b key={i} style={{ left: `${72 + (i % 2) * 24}%`, top: `${4 + i * 15}%`, fontSize: `${1.5 + v * 0.085}cqw`, opacity: v / 100 + 0.15 }}>🎵</b>)}</>}
           {r.kind === 'hot' && <><span className="bowl5"><Pic k="food/soup" /></span>{[0, 1, 2].map((i) => <motion.b key={i} className="steam5" style={{ left: `${36 + i * 13}%`, opacity: v / 100 }} animate={{ y: [0, -14] }} transition={{ duration: 0.8 + i * 0.2, repeat: Infinity }}>♨️</motion.b>)}</>}
@@ -530,6 +530,8 @@ function Lock({ d, api }: Props<'lock'>) {
 
 /* ---------- Day 56 ---------- */
 
+/** the glass waits above Leo, where no speech bubble hides it */
+const HELD = { left: '13.5%', top: '11%' };
 /** ask everybody the same question; then the magnifying glass shows who it was */
 function CaseGame({ d, api }: Props<'case'>) {
   const s = useScript();
@@ -605,7 +607,7 @@ function CaseGame({ d, api }: Props<'case'>) {
             {phase === 'ask' && asked.includes(i) && <u>👎</u>}
           </motion.button>
         ))}
-        {phase === 'look' && <motion.div key={n} ref={glass} className="lens5" initial={{ left: '50%', top: '8%' }} animate={at >= 0 ? { left: `${spot(at)}%`, top: '38%' } : { left: '50%', top: '8%' }} drag dragSnapToOrigin dragConstraints={box} dragElastic={0.1} dragMomentum={false}
+        {phase === 'look' && <motion.div key={n} ref={glass} className="lens5" initial={{ ...HELD, scale: 0 }} animate={at >= 0 ? { left: `${spot(at)}%`, top: '38%', scale: 1 } : { ...HELD, scale: 1 }} drag dragSnapToOrigin dragConstraints={box} dragElastic={0.1} dragMomentum={false}
           onDrag={() => { const u = under(); if (u !== over) { if (u >= 0) sfx.tick(); setOver(u); } }} onDragEnd={() => look(under())}>
           <Pic k="prop/lens" />{over === c.guilty && <b>{c.stain}</b>}
         </motion.div>}
