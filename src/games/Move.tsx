@@ -7,6 +7,7 @@ import { MV } from '../content/moves';
 import type { Act, Sentence } from '../content/types';
 import { say, sfx, stop } from '../engine/audio';
 import { askMic, letGo, type EarCtl } from '../engine/mic';
+import { away, onBreak } from '../engine/hold';
 import { openCamera, watchMotion } from '../engine/mirror';
 import { Big, Confetti, Pic, WordCard, pick, wait } from '../ui/kit';
 import type { Props } from './rounds';
@@ -65,7 +66,13 @@ export function MoveGame({ d, api }: Props<'move'>) {
 
   useEffect(() => { live.current = true; return () => { live.current = false; skip.current?.(); }; }, []);
   // the mirror shows the front camera; it is switched off as soon as the game is over
-  useEffect(() => () => cam?.getTracks().forEach((t) => t.stop()), [cam]);
+  useEffect(() => {
+    // during a break it sees nothing
+    const see = (gone: boolean) => cam?.getTracks().forEach((t) => { t.enabled = !gone; });
+    see(away());
+    const off = onBreak(see);
+    return () => { off(); cam?.getTracks().forEach((t) => t.stop()); };
+  }, [cam]);
   useEffect(() => {
     const v = video.current;
     if (!cam || !v) return;

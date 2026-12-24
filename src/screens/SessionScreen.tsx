@@ -1,14 +1,17 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { busy, say, sayName, stop } from '../engine/audio';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { ahead, lessonAhead } from '../engine/ahead';
+import { busy, say, sayLast, sayName, stop } from '../engine/audio';
+import { hold, soon } from '../engine/hold';
 import { stayAwake } from '../engine/mirror';
-import { getProgress, markPlayedToday, update, useProgress } from '../engine/store';
+import { getProgress, keepPlace, markPlayedToday, update, useProgress, type Place } from '../engine/store';
 import { dueMagic, magicById, nextMagic, spellStory, type Magic } from '../content/magic';
 import { DAYS } from '../content/course';
-import { L, PRAISE } from '../content/lines';
+import { L, PRAISE, SPELL } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
 import { boardEpisode, buildEpisode, catchEpisode, chantEpisode, coachEpisode, echoEpisode, findEpisode, hideEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
-import { blankEpisode, busEpisode, chatEpisode, countEpisode, fishEpisode, machineEpisode, missingEpisode, detectEpisode, doitEpisode, lunchEpisode, mapEpisode, memoryEpisode, putEpisode, serveEpisode, spotEpisode, tasteEpisode, torchEpisode } from '../content/games';
+import { SAY, blankEpisode, busEpisode, chatEpisode, countEpisode, fishEpisode, machineEpisode, missingEpisode, detectEpisode, doitEpisode, lunchEpisode, mapEpisode, memoryEpisode, putEpisode, serveEpisode, spotEpisode, tasteEpisode, torchEpisode } from '../content/games';
 import { flowOf, moveEpisode } from '../content/moves';
 import { friendTurns, isMore, moreEpisode } from '../content/more';
 import { EXTRA, titleOf } from '../content/titles';
@@ -17,6 +20,7 @@ import { Chant, Echo, Intro, Story } from '../games/Learn';
 import { Find, Silly, Talk, Train } from '../games/Play';
 import { Session, useSession as useSessionApi, type SessionApi, type StepResult } from '../games/common';
 import { Big, Confetti, OwlSays, Pic, pick, shuffle, type Mood } from '../ui/kit';
+import { Break, PauseIcon, StartIcon } from './Break';
 
 type Step =
   | { k: 'intro' }
@@ -64,10 +68,10 @@ function warmUp(day: Day, magic: Magic[]): Step[] {
   return steps;
 }
 
-/** today's lesson: a fixed teaching arc with games drawn fresh each time */
-function plan(day: Day): Step[] {
+/** today's lesson: a fixed teaching arc with games drawn fresh each time; `today`: the magic words it already has */
+function plan(day: Day, today?: string): Step[] {
   const cards = draw(day.cards);
-  const known = getProgress().magic, due = dueMagic(known), fresh = nextMagic(known);
+  const known = getProgress().magic, due = dueMagic(known), fresh = today ? magicById(today) : nextMagic(known);
   // the next magic words he does not know yet; when he knows them all, one more old one
   const magic: Step[] = fresh ? [magicStep(fresh, 'a', 'new'), magicStep(fresh, 'b', 'now')] : due[2] ? [magicStep(due[2], pick(['a', 'b']), 'again')] : [];
   const steps: Step[] = [{ k: 'intro' }, ...warmUp(day, due.slice(0, 2))];
@@ -134,27 +138,54 @@ function plan(day: Day): Step[] {
   return steps;
 }
 
+/** the games are drawn anew in every lesson, so a few draws find the pictures of nearly all of them */
+export const fetchLesson = (day: Day, steps = plan(day), at = 0) => lessonAhead(day, [day.intro, day.scene, steps.slice(at, at + 4)], [steps, plan(day), plan(day)]);
+
+/* He can stop at any time. The place is the name of the game, because the next time the lesson is drawn anew. */
+const nameOf = (s: Step) => (s.k === 'scene' ? s.label : s.k);
+const isExtra = (s: Step) => 'extra' in s && !!s.extra;
+const gameAt = (steps: Step[], i: number) => `${nameOf(steps[i])}#${steps.slice(0, i).filter((s) => !isExtra(s) && nameOf(s) === nameOf(steps[i])).length}`;
+const findPlace = (steps: Step[], p: Place) => {
+  const i = steps.findIndex((_, n) => gameAt(steps, n) === p.game);
+  return i < 0 ? Math.min(p.at, steps.length - 2) : i;
+};
+
 /**
  * `visit`: only a talk with this day's friend; `spell`: only the magic words he tapped; both as often as he likes.
+ * `fresh`: from the start, although he has begun it already.
  * (for testing, "help:ab" plays both situations as on the first day, "help:a" only the first one)
  */
-export function SessionScreen({ day, only, visit, spell, onExit }: { day: Day; only?: string; visit?: boolean; spell?: string; onExit: () => void }) {
+export function SessionScreen({ day, only, visit, spell, fresh, onExit, onRestart }: { day: Day; only?: string; visit?: boolean; spell?: string; fresh?: boolean; onExit: () => void; onRestart?: () => void }) {
   const progress = useProgress();
+  const whole = !visit && !spell && !only;
+  const [place] = useState(() => (whole && !fresh ? getProgress().half[day.id] : undefined));
   const [steps, setSteps] = useState((): Step[] => {
     if (visit) return [{ k: 'scene', story: chatEpisode(day, day.world!), label: 'chat', caption: EXTRA.visit }];
     if (spell) {
       const [id, which] = spell.split(':'), m = magicById(id)!;
       return which ? [...which].map((w) => magicStep(m, w as 'a' | 'b', w === 'a' ? 'new' : 'now')) : [magicStep(m, pick(['a', 'b']), 'again')];
     }
-    const all = plan(day);
+    const all = plan(day, place?.magic);
     return only ? all.filter((s) => s.k === only || s.k === 'reward' || (s.k === 'scene' && s.label === only)) : all;
   });
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(() => (place ? findPlace(steps, place) : 0));
+  /** a game that is played once more is a new one */
+  const [round, setRound] = useState(0);
+  const game = `${at}.${round}`;
+  const [paused, setPaused] = useState(false);
   const [bubble, setBubble] = useState<{ text: string; mood: Mood }>({ text: '', mood: 'talk' });
   const [talking, setTalking] = useState(false);
-  const missed = useRef<string[]>([]);
+  const missed = useRef<string[]>(place?.missed ?? []);
   const step = steps[at];
   useEffect(() => stayAwake(), []);
+  // the whole lesson comes to the phone while the first minutes are playing: first what comes first,
+  // then everything that can come when he plays it again (other games are drawn each time)
+  useEffect(() => {
+    if (visit) ahead([steps, day.chat, day.cards, SAY.chat, SAY.chatEnd]);
+    else if (spell) ahead([steps, magicById(spell.split(':')[0]), SPELL]);
+    else fetchLesson(day, steps, at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const talk = useCallback(async (text: string, mood: Mood = 'talk') => {
     setBubble({ text, mood });
@@ -174,11 +205,11 @@ export function SessionScreen({ day, only, visit, spell, onExit }: { day: Day; o
     return ok;
   }, [progress.name]);
 
-  const closed = useRef(-1);
+  const now = useRef(game);
   const done = useCallback((r?: StepResult) => {
-    // small children tap twice: every step ends only once
-    if (closed.current === at) return;
-    closed.current = at;
+    // small children tap twice, and a game that is just leaving is over already: every game ends only once
+    if (now.current !== game) return;
+    now.current = '';
     stop();
     if (r?.missed.length) missed.current.push(...r.missed);
     const n = at;
@@ -194,19 +225,52 @@ export function SessionScreen({ day, only, visit, spell, onExit }: { day: Day; o
       if (hard.length) setSteps((ss) => [...ss.slice(0, n + 1), again, ...ss.slice(n + 1)]);
     }
     setAt(n + 1);
-  }, [at, steps, day, visit, spell, onExit]);
+  }, [at, game, steps, day, visit, spell, onExit]);
+  useLayoutEffect(() => { now.current = game; }, [game]);
 
   const api: SessionApi = useMemo(() => ({ day, talk, show, praise, done }), [day, talk, show, praise, done]);
 
-  const finish = () => {
+  // the last page: the lesson counts, even if the phone goes into a pocket now. Before that, his place is kept.
+  useEffect(() => {
+    if (step?.k !== 'reward') {
+      // the hello and the first little game are quickly played again
+      if (whole && at > 1) {
+        const next = isExtra(steps[at]) ? at + 1 : at;
+        keepPlace(day.id, { game: gameAt(steps, next), at, of: steps.length, missed: missed.current, magic: steps.flatMap((s) => (s.k === 'scene' && s.magic ? [s.magic.id] : []))[0] });
+      }
+      return;
+    }
     const stars = Math.max(1, 3 - Math.floor(new Set(missed.current).size / 2));
+    keepPlace(day.id);
     markPlayedToday();
     update((p) => ({
       ...p,
       done: { ...p.done, [day.id]: { stars: Math.max(stars, p.done[day.id]?.stars || 0), at: new Date().toISOString() } },
       stickers: p.stickers.includes(day.sticker) ? p.stickers : [...p.stickers, day.sticker],
     }));
-    onExit();
+  }, [at, step, steps, day, whole]);
+
+  const canPause = !!step && step.k !== 'reward';
+  const pause = useCallback(() => { hold(true); setPaused(true); }, []);
+  useEffect(() => {
+    // he leaves the app: that is a break too, and he goes on when he is ready
+    const left = () => { if (document.visibilityState === 'hidden') pause(); };
+    if (canPause) document.addEventListener('visibilitychange', left);
+    return () => document.removeEventListener('visibilitychange', left);
+  }, [canPause, pause]);
+  useEffect(() => () => hold(false), []);
+  const goOn = () => {
+    // when everybody waits for him, he hears the question once more
+    const waiting = !busy() && soon() > 2500;
+    setPaused(false);
+    hold(false);
+    if (waiting) sayLast();
+  };
+  const playAgain = () => {
+    stop();
+    // the old game is gone before the break is over, so it cannot say another word
+    flushSync(() => { setRound((n) => n + 1); setPaused(false); });
+    hold(false);
   };
 
   let body: React.ReactNode = null;
@@ -222,7 +286,7 @@ export function SessionScreen({ day, only, visit, spell, onExit }: { day: Day; o
       case 'silly': body = <Silly card={step.card} shown={step.shown} />; break;
       case 'talk': body = <Talk cards={step.cards} name={progress.name} />; break;
       case 'scene': body = <SceneStep key={at} story={step.story} caption={step.caption} />; break;
-      case 'reward': body = <Reward day={day} magic={steps.flatMap((s) => (s.k === 'scene' && s.magic ? [s.magic] : []))[0]} onFinish={finish} />; break;
+      case 'reward': body = <Reward day={day} magic={steps.flatMap((s) => (s.k === 'scene' && s.magic ? [s.magic] : []))[0]} onFinish={onExit} />; break;
     }
   }
 
@@ -232,14 +296,20 @@ export function SessionScreen({ day, only, visit, spell, onExit }: { day: Day; o
         <button className="round" aria-label="Back to the map" onClick={() => { stop(); onExit(); }}>✕</button>
         <div className="progress"><motion.i initial={false} animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
         <span className="daytag">{visit ? '💬' : spell ? '🪄' : `Day ${day.n}`}</span>
+        {canPause && <button className="round pause9" aria-label="Pause" onClick={pause}><PauseIcon /></button>}
       </header>
       <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} wizard={step?.k === 'scene' && step.caption === EXTRA.magic} onOwl={() => { if (bubble.text && !busy()) talk(bubble.text, bubble.mood); }} />
-      <AnimatePresence mode="wait">
+      <AnimatePresence key={round} mode="wait">
         <motion.main key={at} className="body" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }} transition={{ duration: 0.25 }}>
           {/* inside the moving part: a step that is just leaving keeps its own `done`, so it cannot end the next one */}
           <Session.Provider value={api}>{body}</Session.Provider>
         </motion.main>
       </AnimatePresence>
+      {paused && <Break onGo={goOn} tools={[
+        ...(whole && at > 1 ? [{ icon: <StartIcon />, label: 'From the start', onClick: () => { stop(); onRestart?.(); } }] : []),
+        { icon: '↺', label: 'This game again', onClick: playAgain },
+        { icon: '🗺️', label: 'Stop for now', onClick: () => { stop(); onExit(); } },
+      ]} />}
     </div>
   );
 }

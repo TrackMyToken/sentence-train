@@ -1,4 +1,5 @@
-import { away, onScreen, soundMachine, soundMode } from './audio';
+import { busy, sfx, soundMachine, soundMode } from './audio';
+import { away, onBreak, onScreen, wait } from './hold';
 
 /*
  * The child's own voice: record a few seconds and hand back a link to play it.
@@ -60,9 +61,15 @@ export async function listenBlow(onLevel: (v: number) => void): Promise<(() => v
  */
 interface How { think?: number; quiet?: number; max?: number; least?: number; onLevel?: (v: number) => void }
 export async function listen(how: How = {}, ctl: EarCtl = {}): Promise<Heard | null> {
-  for (;;) {
-    // the app was closed for a moment: listen anew when he is back
+  for (let back = false; ; back = true) {
+    // a break: afterwards he hears the question once more, then the phone listens anew
     await onScreen();
+    if (back) {
+      while (busy() && !ctl.gone) await wait(80);
+      if (ctl.gone) return null;
+      sfx.ding();
+      await wait(320);
+    }
     const h = await once(how, ctl);
     if (h !== 'away') return h;
     how.onLevel?.(0);
@@ -96,7 +103,7 @@ async function once({ think = 5000, quiet: rest = 1100, max = 6000, least = 200,
         if (over) return;
         over = true;
         clearInterval(timer);
-        document.removeEventListener('visibilitychange', leave);
+        unbreak();
         if (r.state === 'recording') r.stop(); else r.onstop?.(new Event('stop'));
       };
       r.onstop = () => {
@@ -110,8 +117,7 @@ async function once({ think = 5000, quiet: rest = 1100, max = 6000, least = 200,
       };
       r.onerror = end;
       ctl.stop = end;
-      const leave = () => { if (away()) { left = true; end(); } };
-      document.addEventListener('visibilitychange', leave);
+      const unbreak = onBreak((gone) => { if (gone) { left = true; end(); } });
       const timer = setInterval(() => {
         node.getByteTimeDomainData(buf);
         let sum = 0;

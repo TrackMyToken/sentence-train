@@ -2,6 +2,18 @@ import { useSyncExternalStore } from 'react';
 
 /* Progress lives on the device only (localStorage). The child's name recording lives in IndexedDB. */
 
+/** the game where he stopped in a lesson that is not finished */
+export interface Place {
+  /** its name, and which one of that name: "find#1" is the second one */
+  game: string;
+  /** game number `at` of `of` */
+  at: number;
+  of: number;
+  missed: string[];
+  /** the magic words of this lesson */
+  magic?: string;
+}
+
 export interface Progress {
   done: Record<string, { stars: number; at: string }>; // day id -> result
   stickers: string[];
@@ -13,10 +25,12 @@ export interface Progress {
   seen: Record<string, { ok: number; miss: number; at: number }>;
   /** magic words he has learned: how often he remembered them by himself, and when he said them last */
   magic: Record<string, { n: number; at: number }>;
+  /** lessons he has begun: he can go on later */
+  half: Record<string, Place>;
 }
 
 const KEY = 'sentence-train-v1';
-const blank: Progress = { done: {}, stickers: [], streak: 0, lastDay: '', name: '', muted: false, seen: {}, magic: {} };
+const blank: Progress = { done: {}, stickers: [], streak: 0, lastDay: '', name: '', muted: false, seen: {}, magic: {}, half: {} };
 
 function load(): Progress {
   try {
@@ -65,6 +79,15 @@ export function recordAnswer(id: string, ok: boolean) {
   update((p) => {
     const s = p.seen[id] || { ok: 0, miss: 0, at: 0 };
     return { ...p, seen: { ...p.seen, [id]: { ok: s.ok + (ok ? 1 : 0), miss: s.miss + (ok ? 0 : 1), at: Date.now() } } };
+  });
+}
+
+/** keeps the place where he is in a lesson, or forgets it when the lesson is finished */
+export function keepPlace(day: string, place?: Place) {
+  update((p) => {
+    const half = { ...p.half };
+    if (place) half[day] = place; else delete half[day];
+    return { ...p, half };
   });
 }
 

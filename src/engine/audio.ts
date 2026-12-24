@@ -1,4 +1,6 @@
 import { audioKey, normalize } from './hash';
+import { away, onBreak, onScreen } from './hold';
+import { keep } from './keep';
 
 /*
  * Owl's voice. Every line is a pre-recorded clip (scripts/voice.ts renders them with a
@@ -47,34 +49,28 @@ export function unlockAudio() {
       ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     } catch { /* no small sounds then */ }
   }
-  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (ctx && ctx.state !== 'running' && !away()) ctx.resume().catch(() => {});
   if (unlocked || !player) return;
+  if (clip && player.paused && !player.ended) return; // a line that stands still in a break: the same tap plays it on
   soundMode('playback');
   if (!player.paused) { unlocked = true; return; } // a line is playing already
   player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
   player.play().then(() => { unlocked = true; }, () => {});
 }
 
-/*
- * The app goes off the screen (home button, a phone call, the phone is locked): the lesson waits.
- * The line that was cut off goes on when he is back, and nothing new starts before that.
- */
-export const away = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
-/** resolves at once, or as soon as the app is on the screen again */
-export const onScreen = (): Promise<void> => new Promise((res) => {
-  if (!away()) return res();
-  const back = () => { if (away()) return; document.removeEventListener('visibilitychange', back); res(); };
-  document.addEventListener('visibilitychange', back);
-});
 /** the current line comes from the player (and not from the sound machine) */
 let clip = false;
-/** gives the current line its whole time again after a break */
-let again: (() => void) | null = null;
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
-  if (away()) { if (clip) player?.pause(); ctx?.suspend().catch(() => {}); return; }
+/** after a break the current line gets its whole time again, and lights its words again */
+let again: (() => void) | null = null, relight: (() => void) | null = null, lights = 0;
+onBreak((gone) => {
+  const talks = 'speechSynthesis' in window ? speechSynthesis : null;
+  if (gone) { lights++; if (clip) player?.pause(); ctx?.suspend().catch(() => {}); talks?.pause(); return; }
   ctx?.resume().catch(() => {});
+  talks?.resume();
   again?.();
-  if (clip && player?.paused && !player.ended) player.play().catch(() => {});
+  relight?.();
+  // the line starts from the beginning: nobody understands half a sentence
+  if (clip && player?.paused && !player.ended) { player.currentTime = 0; player.play().catch(() => {}); }
 });
 
 /**
@@ -86,7 +82,7 @@ function begin(): number {
   const prev = settleCurrent;
   settleCurrent = null;
   clip = false;
-  again = null;
+  again = relight = null;
   const my = ++token;
   player?.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -100,7 +96,7 @@ function line() {
   const done = new Promise<boolean>((res) => { resolve = res; });
   const finish = (ok: boolean) => {
     clearTimeout(timer);
-    if (settleCurrent === finish) { settleCurrent = null; clip = false; again = null; }
+    if (settleCurrent === finish) { settleCurrent = null; clip = false; again = relight = null; }
     resolve(ok);
   };
   settleCurrent = finish;
@@ -142,16 +138,17 @@ function weights(words: string[]) {
 
 function schedule(words: string[], duration: number, onWord: WordTick | undefined, my: number) {
   if (!onWord || !words.length) return;
+  const run = ++lights, on = (i: number, secs: number) => setTimeout(() => { if (my === token && run === lights) onWord(i); }, secs * 1000);
+  relight = () => schedule(words, duration, onWord, my);
   const w = weights(words);
   const total = w.reduce((a, b) => a + b, 0);
   const usable = Math.max(0.3, duration - 0.25); // clips have a little silence at the end
   let t = 0.08;
   w.forEach((wi, i) => {
-    const at = t;
-    setTimeout(() => my === token && onWord(i), at * 1000);
+    on(i, t);
     t += (wi / total) * usable;
   });
-  setTimeout(() => my === token && onWord(-1), (duration + 0.05) * 1000);
+  on(-1, duration + 0.05);
 }
 
 function fallbackSpeak(text: string, rate: number, words: string[], onWord: WordTick | undefined, my: number): Promise<boolean> {
@@ -175,6 +172,12 @@ function fallbackSpeak(text: string, rate: number, words: string[], onWord: Word
 
 /** the key a clip is stored under: Hoot's lines by text, other voices prefixed with the voice */
 export const clipKey = (text: string, voice = 'hoot') => audioKey(voice === 'hoot' ? normalize(text) : `${voice}|${normalize(text)}`);
+export const clipUrl = (text: string, voice?: string) => `${BASE}audio/${clipKey(text, voice)}.m4a`;
+
+/** the last sentence that was said (not the single words on the cards) */
+let last: { text: string; voice?: string } | null = null;
+/** after a break he has forgotten the question */
+export const sayLast = () => (last ? say(last.text, { voice: last.voice }) : Promise.resolve(true));
 
 /** Play one line. Resolves true when it finished, false if something else interrupted it. */
 export function say(text: string, opts: { words?: string[]; onWord?: WordTick; rate?: number; voice?: string } = {}): Promise<boolean> {
@@ -182,6 +185,7 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
   const clean = normalize(text);
   const words = opts.words ?? clean.split(' ');
   const rate = opts.rate ?? 1;
+  if (/[.!?]$/.test(clean)) last = { text: clean, voice: opts.voice };
   const { done, finish, watch, start } = line();
   const reading = 0.8 + words.length * 0.35;
   if (muted || !player) {
@@ -209,7 +213,9 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
     watch(secs + 2);
   };
   player.onended = () => { if (my === token) finish(true); };
-  start(`${BASE}audio/${clipKey(clean, opts.voice)}.m4a`, 8, my, fail);
+  const url = clipUrl(clean, opts.voice);
+  start(url, 8, my, fail);
+  keep([url]);
   return done;
 }
 
@@ -241,6 +247,7 @@ export function playUrl(url: string, secs = 6): Promise<boolean> {
  */
 export async function playVoice(url: string, secs = 9): Promise<boolean> {
   if (!ctx || muted) return playUrl(url, secs);
+  await onScreen();
   const c = ctx, before = token;
   let sound: AudioBuffer;
   try {

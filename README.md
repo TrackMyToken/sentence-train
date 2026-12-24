@@ -4,7 +4,8 @@ A phone-first web app that teaches young children (around 4–6) to build Englis
 Hoot the owl leads one short lesson a day, 40 days in all: a few things from earlier days, an animated story
 in a new place with a new friend, saying it with Leo, a moving game ("Walk like a duck!"), a new kind of game
 every day, one new "magic words" sentence, and "Your turn". From Day 21 every lesson also has a free chat. The phone listens by itself, so the child
-talks, hears their own voice, and nobody has to tap.
+talks, hears their own voice, and nobody has to tap. A pause button is always there, and a lesson that was stopped
+halfway goes on at the same game later.
 
 ## Run
 
@@ -25,7 +26,12 @@ npm run dev
   one the child does not know yet; older ones come back after longer and longer breaks.
 - `src/content/titles.ts`: the title of every game. Hoot reads it when the child taps him.
 - `src/engine/mic.ts`: hands-free listening (starts by itself, ends when the child is quiet).
-- `src/engine/audio.ts`: plays every line. When the app is not on the screen, the lesson waits and then goes on.
+- `src/engine/audio.ts`: plays every line. After a break the line starts again from its first word.
+- `src/engine/hold.ts`: the break (pause button, or the app leaves the screen). Voice, music, pictures, microphone and
+  camera stand still, and go on from the same place. Games therefore use `wait`, `clock` and `onBreak` from this file,
+  never `setTimeout` or `performance.now`, for everything that happens in the lesson.
+- `src/engine/store.ts`: progress, and the place in a lesson that was stopped halfway (`half`).
+- `src/engine/ahead.ts`: fetches a lesson before it is needed. The start page does this for the next lesson.
 - `npm run check` lists pictures that a lesson uses but that do not exist.
 
 ## Teaching order
@@ -45,7 +51,8 @@ Pictures are made in ChatGPT in one consistent picture-book style.
 - Sticker sheets (a grid of items on white) are cut into transparent stickers:
   `python3 scripts/slice_sheet.py raw/sheet.png 4 3 dog,cat,... public/art/sticker`
 - Story animations (GIFs) are converted with `gif2webp -lossy -q 70` into `public/art/dayNN/`.
-- Lesson art and voice are cached on first use, so the installed app works offline.
+- The start page fetches the pictures and the voice of the whole next lesson (3 to 11 MB). They stay on the phone, so
+  this lesson, and all lessons that were played before, work without internet.
 
 ## Voice
 

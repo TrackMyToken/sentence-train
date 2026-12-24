@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { say, sayWord, sfx, stop } from '../engine/audio';
+import { clock } from '../engine/hold';
 import { recordAnswer, recordMagic } from '../engine/store';
 import { PRAISE, SPELL } from '../content/lines';
 import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
@@ -126,8 +127,8 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
             const walking = (async () => {
               if (b.walk) {
                 let k = 0;
-                const t0 = Date.now();
-                while (live && Date.now() - t0 < secs * 1000) { patch(b.who, { art: b.walk[k++ % 2] }); await wait(230); }
+                const t0 = clock();
+                while (live && clock() - t0 < secs * 1000) { patch(b.who, { art: b.walk[k++ % 2] }); await wait(230); }
                 if (b.end) patch(b.who, { art: b.end });
               } else await wait(secs * 1000);
             })();

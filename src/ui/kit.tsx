@@ -1,6 +1,6 @@
 import { motion, type TargetAndTransition, type Transition } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { busy, onScreen, say, sayWord, sfx } from '../engine/audio';
+import { busy, say, sayWord, sfx } from '../engine/audio';
 import { layout, type Prep, type Spot } from '../content/places';
 import type { Layer, MotionName, Scene, Sentence, Word } from '../content/types';
 
@@ -243,5 +243,4 @@ export function shuffle<T>(a: T[]): T[] {
   }
   return b;
 }
-/** a pause; when the app is not on the screen, it lasts until he is back */
-export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)).then(onScreen);
+export { wait } from '../engine/hold';

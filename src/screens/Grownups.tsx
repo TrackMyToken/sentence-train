@@ -50,7 +50,9 @@ export function Grownups({ onBack }: { onBack: () => void }) {
         <p><b>The big ear</b> 👂 means: now your child talks. The phone listens by itself and plays your child's own voice back, so nobody has to tap. If a very soft voice is not heard, tap <b>Said it!</b></p>
         <p>Sit with them when they talk. Count a full sentence as right even with small mistakes. If they say one word ("dog!"), say the full sentence back happily and let them copy it.</p>
         <p>One new day each day. If a day felt hard, play it again tomorrow instead of moving on. Every lesson starts with old sentences that your child has to remember, because that is what makes them stay.</p>
-        <p>The screen stays on during a lesson, and if you leave the app for a moment, the lesson waits for you. If the phone still goes dark, choose a longer <b>Auto-Lock</b> (iPhone Settings, Display &amp; Brightness).</p>
+        <p><b>Break?</b> Tap the pause button at the top right, at any time. The voice, the music, the microphone and the pictures stop, and the green button goes on from the same place. If you leave the app, it takes a break by itself.</p>
+        <p><b>No time to finish?</b> Just stop. The lesson keeps your place: the next time, <b>Go on</b> continues with the same game.</p>
+        <p>The screen stays on during a lesson. If the phone still goes dark, choose a longer <b>Auto-Lock</b> (iPhone Settings, Display &amp; Brightness).</p>
 
         <h2>Magic words 🪄</h2>
         <p>Every lesson brings one short sentence that your child can use the same day: "Help me, please!", "My turn!", "What is this?" Your child says it, and something happens in the picture. Children begin to talk with ready-made sentences like these, long before they can build their own.</p>
@@ -108,7 +110,7 @@ export function Grownups({ onBack }: { onBack: () => void }) {
         {DAYS.map((d) => <p key={d.id}><b>Day {d.n}, {d.title}:</b> {d.tip}</p>)}
 
         <h2>Reset</h2>
-        <button className="btn danger" onClick={() => { if (confirmReset()) update((x) => ({ ...x, done: {}, stickers: [], streak: 0, lastDay: '', seen: {}, magic: {} })); }}>Clear all progress</button>
+        <button className="btn danger" onClick={() => { if (confirmReset()) update((x) => ({ ...x, done: {}, stickers: [], streak: 0, lastDay: '', seen: {}, magic: {}, half: {} })); }}>Clear all progress</button>
       </div>
     </div>
   );

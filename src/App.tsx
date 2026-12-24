@@ -7,7 +7,7 @@ import { Grownups } from './screens/Grownups';
 import { Home, Stickers } from './screens/Home';
 import { SessionScreen } from './screens/SessionScreen';
 
-type View = { v: 'home' } | { v: 'day'; id: string; t: number; visit?: boolean } | { v: 'magic'; id: string; t: number } | { v: 'stickers' } | { v: 'grown' };
+type View = { v: 'home' } | { v: 'day'; id: string; t: number; visit?: boolean; fresh?: boolean } | { v: 'magic'; id: string; t: number } | { v: 'stickers' } | { v: 'grown' };
 
 export default function App() {
   // while developing, ?day=d02&only=mystery opens one game straight away, ?spell=help:ab the magic words
@@ -25,12 +25,13 @@ export default function App() {
     return () => taps.forEach((t) => window.removeEventListener(t, unlock, true));
   }, []);
 
+  const restart = () => setView((v) => (v.v === 'day' ? { ...v, t: Date.now(), fresh: true } : v));
   if (view.v === 'day') {
     const day = dayById(view.id);
-    if (day) return <SessionScreen key={`${view.id}-${view.t}`} day={day} visit={view.visit} only={test?.get('only') ?? undefined} onExit={() => setView({ v: 'home' })} />;
+    if (day) return <SessionScreen key={`${view.id}-${view.t}`} day={day} visit={view.visit} fresh={view.fresh} only={test?.get('only') ?? undefined} onExit={() => setView({ v: 'home' })} onRestart={restart} />;
   }
   if (view.v === 'magic') return <SessionScreen key={`${view.id}-${view.t}`} day={DAYS[0]} spell={view.id} onExit={() => setView({ v: 'home' })} />;
   if (view.v === 'stickers') return <Stickers onBack={() => setView({ v: 'home' })} />;
   if (view.v === 'grown') return <Grownups onBack={() => setView({ v: 'home' })} />;
-  return <Home onPlay={(id) => setView({ v: 'day', id, t: Date.now() })} onVisit={(id) => setView({ v: 'day', id, t: Date.now(), visit: true })} onMagic={(id) => setView({ v: 'magic', id, t: Date.now() })} onStickers={() => setView({ v: 'stickers' })} onGrownups={() => setView({ v: 'grown' })} />;
+  return <Home onPlay={(id, fresh) => setView({ v: 'day', id, t: Date.now(), fresh })} onVisit={(id) => setView({ v: 'day', id, t: Date.now(), visit: true })} onMagic={(id) => setView({ v: 'magic', id, t: Date.now() })} onStickers={() => setView({ v: 'stickers' })} onGrownups={() => setView({ v: 'grown' })} />;
 }

@@ -6,13 +6,17 @@ import { DAYS, PLAN, UNITS } from '../content/course';
 import { L } from '../content/lines';
 import { MAGIC } from '../content/magic';
 import { Big, Owl, Pic } from '../ui/kit';
+import { fetchLesson } from './SessionScreen';
 
-export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onPlay: (dayId: string) => void; onVisit: (dayId: string) => void; onMagic: (id: string) => void; onStickers: () => void; onGrownups: () => void }) {
+export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onPlay: (dayId: string, fresh?: boolean) => void; onVisit: (dayId: string) => void; onMagic: (id: string) => void; onStickers: () => void; onGrownups: () => void }) {
   const p = useProgress();
   const next = DAYS.find((d) => !p.done[d.id]) || DAYS[DAYS.length - 1];
   const doneCount = Object.keys(p.done).length;
   // friends he has met can be visited again for a little talk, newest first
   const friends = DAYS.filter((d) => d.chat && d.world && d.scene?.cast?.host.id !== 'mum' && p.done[d.id]).reverse();
+
+  // he stopped in the middle of it: the big button goes on there
+  const half = p.half[next.id];
 
   // the magic words he has learned, newest first
   const magic = MAGIC.filter((m) => p.magic[m.id]).reverse();
@@ -21,6 +25,11 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
     if (p.lastDay) say(L.welcomeBack);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // the next lesson comes to the phone while the start page is open, so it plays without internet too
+  useEffect(() => {
+    const t = setTimeout(() => fetchLesson(next), 2500);
+    return () => clearTimeout(t);
+  }, [next]);
 
   let unit = 0;
   return (
@@ -36,9 +45,11 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
         <div className="todaytext">
           <small>{p.name ? `Hi ${p.name}! ` : ''}Today · Day {next.n}</small>
           <b>{next.title}</b>
+          {half && <span className="half9"><i style={{ width: `${(half.at / half.of) * 100}%` }} /></span>}
         </div>
-        <Big onClick={() => onPlay(next.id)}>▶ Play</Big>
+        <Big onClick={() => onPlay(next.id)}>{half ? '▶ Go on' : '▶ Play'}</Big>
       </motion.section>
+      {half && <button className="fresh9" onClick={() => onPlay(next.id, true)}>↺ Play it from the start</button>}
 
       {friends.length > 0 && (
         <section className="friends">
@@ -83,6 +94,7 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
                   onClick={() => built && onPlay(built.id)}
                 >
                   {res ? '★'.repeat(res.stars) : d.title === 'Review' ? '🔁' : i + 1}
+                  {built && p.half[built.id] && <span className="half9"><i style={{ width: `${(p.half[built.id].at / p.half[built.id].of) * 100}%` }} /></span>}
                 </motion.button>
                 <span className="nodelabel">{built ? d.title : `${d.title} · soon`}</span>
               </div>
