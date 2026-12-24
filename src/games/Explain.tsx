@@ -176,13 +176,15 @@ function Fitting({ d, api }: Props<'fit'>) {
     if (n + 1 === d.rounds.length) { await go(api.host(ESAY.fitEnd)); api.done(); return; }
     setPhase('tell'); setMisses(0); setV(d.rounds[n + 1].at); setN(n + 1);
   });
-  // the customer looks at it as soon as he lets the slider rest
-  const pull = (to: number) => {
-    if (!s.free() || phase !== 'make') return;
+  // the slider always follows his finger; the customer looks at it as soon as it rests and nobody speaks any more
+  const pull = async (to: number) => {
+    if (away() || phase !== 'make') return;
     if (Math.floor(to / 12) !== Math.floor(v / 12)) { if (r.kind === 'loud') sfx.beat(Math.floor(to / 12)); else sfx.tick(); }
     setV(to);
-    const my = ++turn.current;
-    wait(750).then(() => { if (live.current && my === turn.current && s.free()) look(to); });
+    const my = ++turn.current, still = () => live.current && my === turn.current;
+    await wait(750);
+    while (still() && !s.free()) await wait(120);
+    if (still()) look(to);
   };
   const size = v / ((r.from + r.to) / 2), bad = v < r.from || v > r.to;
   const pose = phase === 'right' ? 'cheer' : bad && v > r.to ? 'wow' : 'stand';
@@ -536,8 +538,13 @@ function CaseGame({ d, api }: Props<'case'>) {
   const [asked, setAsked] = useState<number[]>([]);
   const [now, setNow] = useState(-1);
   const [phase, setPhase] = useState<'ask' | 'look' | 'found'>('ask');
+  /** the one he sees through the glass, and the one the glass rests on */
   const [over, setOver] = useState(-1);
+  const [at, setAt] = useState(-1);
+  const live = useLive();
   const box = useRef<HTMLDivElement>(null);
+  const glass = useRef<HTMLDivElement>(null);
+  const turn = useRef(0);
   const c = d.cases[n], spot = (i: number) => (c.suspects.length === 2 ? 39 + i * 23 : 32 + i * 18.5);
   useEffect(() => {
     s.run(async (go) => { await go(api.host(c.tell)); await go(api.host(n ? ESAY.caseNext : ESAY.case)); });
@@ -560,11 +567,15 @@ function CaseGame({ d, api }: Props<'case'>) {
       await go(api.host(ESAY.caseLook));
     });
   };
-  const look = (i: number) => {
-    if (!s.free() || phase !== 'look' || i < 0) return;
-    setOver(i);
+  const look = async (i: number) => {
+    if (away() || phase !== 'look' || i < 0) return;
+    setOver(i); setAt(i);
+    // the dog may finish his sentence first
+    const my = ++turn.current, still = () => live.current && my === turn.current;
+    await wait(500);
+    while (still() && !s.free()) await wait(120);
+    if (!still()) return;
     s.run(async (go) => {
-      await go(wait(500));
       if (i !== c.guilty) { sfx.oops(); await go(api.host(ESAY.caseNo)); return; }
       setPhase('found');
       sfx.magic();
@@ -574,14 +585,14 @@ function CaseGame({ d, api }: Props<'case'>) {
       sfx.yay();
       await go(wait(600));
       if (n + 1 === d.cases.length) { await go(api.host(ESAY.caseEnd)); api.done(); return; }
-      setAsked([]); setOver(-1); setPhase('ask'); setN(n + 1);
+      setAsked([]); setOver(-1); setAt(-1); setPhase('ask'); setN(n + 1);
     });
   };
-  /** who stands under the glass? */
-  const under = (x: number) => {
-    const w = box.current?.getBoundingClientRect();
-    if (!w) return -1;
-    const p = ((x - w.left) / w.width) * 100, l = c.suspects.map((_, i) => Math.abs(spot(i) - p)), i = l.indexOf(Math.min(...l));
+  /** who stands behind the glass? The glass counts, not the finger: he may hold it by its handle */
+  const under = () => {
+    const w = box.current?.getBoundingClientRect(), g = glass.current?.getBoundingClientRect();
+    if (!w || !g) return -1;
+    const p = ((g.left + g.width * 0.38 - w.left) / w.width) * 100, l = c.suspects.map((_, i) => Math.abs(spot(i) - p)), i = l.indexOf(Math.min(...l));
     return l[i] < 11 ? i : -1;
   };
   return (
@@ -594,8 +605,8 @@ function CaseGame({ d, api }: Props<'case'>) {
             {phase === 'ask' && asked.includes(i) && <u>👎</u>}
           </motion.button>
         ))}
-        {phase === 'look' && <motion.div key={n} className="lens5" initial={{ left: '50%', top: '8%' }} animate={over >= 0 ? { left: `${spot(over)}%`, top: '38%', x: 0, y: 0 } : { left: '50%', top: '8%' }} drag dragConstraints={box} dragElastic={0.1} dragMomentum={false}
-          onDrag={(_, i) => { const u = under(i.point.x - window.scrollX); if (u >= 0 && u !== over) sfx.tick(); if (u >= 0) setOver(u); }} onDragEnd={(_, i) => look(under(i.point.x - window.scrollX))}>
+        {phase === 'look' && <motion.div key={n} ref={glass} className="lens5" initial={{ left: '50%', top: '8%' }} animate={at >= 0 ? { left: `${spot(at)}%`, top: '38%' } : { left: '50%', top: '8%' }} drag dragSnapToOrigin dragConstraints={box} dragElastic={0.1} dragMomentum={false}
+          onDrag={() => { const u = under(); if (u !== over) { if (u >= 0) sfx.tick(); setOver(u); } }} onDragEnd={() => look(under())}>
           <Pic k="prop/lens" />{over === c.guilty && <b>{c.stain}</b>}
         </motion.div>}
       </div>, api.stage)}
@@ -746,12 +757,12 @@ function Pot({ d, api }: Props<'pot'>) {
         {done && <><motion.div className="ta5" initial={{ scale: 0, y: 40 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 160, damping: 10 }}><Pic k={phase === 'pud' ? 'food/pudding' : rec.art} /></motion.div><Confetti /></>}
       </>, api.stage)}
       {phase === 'pick' && <Panel q="👂 What do we need?" hear={() => { if (s.free()) s.run((go) => go(api.host(r.s))); }}>
-        <div className="acts n3">{r.options.map((x) => <motion.button key={`${c}${n}${x.name}`} aria-label={x.name} data-ok={x.name === r.answer} className="actb" {...nudge} {...wobble(misses > 1 && x.name === r.answer)} onClick={() => take(x)}><Pic k={x.art} /></motion.button>)}</div>
+        <div className="acts n3">{r.options.map((x) => <motion.button key={`${c}${n}${x.name}`} aria-label={x.name} data-ok={x.name === r.answer} className="actb emo5" {...nudge} {...wobble(misses > 1 && x.name === r.answer)} onClick={() => take(x)}><Pic k={x.art} /></motion.button>)}</div>
       </Panel>}
       {phase === 'do' && (r.how === 'say' ? (ear.ear ? <Listening ear={ear} q={WORK.say} /> : <Panel q={WORK.say}><div className="puff9">🪄</div></Panel>)
         : <Panel q={WORK[r.how]}><Work key={`${c}${n}`} how={r.how} art={r.options.find((o) => o.name === r.answer)!.art} onDone={() => s.run(cooked)} onTouch={() => { if (s.free()) s.run((go) => go(api.host(ESAY.potWait))); }} /></Panel>)}
       {phase === 'own' && <Panel q="🥣 Take three things!">
-        <div className="acts n3">{d.own.map((x, i) => <motion.button key={x.name} aria-label={x.name} data-ok={!mine.includes(i)} className={`actb ${mine.includes(i) ? 'gone' : ''}`} {...nudge} onClick={() => own(i)}><Pic k={x.art} /></motion.button>)}</div>
+        <div className="acts n3">{d.own.map((x, i) => <motion.button key={x.name} aria-label={x.name} data-ok={!mine.includes(i)} className={`actb emo5 ${mine.includes(i) ? 'gone' : ''}`} {...nudge} onClick={() => own(i)}><Pic k={x.art} /></motion.button>)}</div>
       </Panel>}
       {phase === 'say' && <Panel q="🎤 How do you make it?">
         <div className="acts n3 three5">{mine.map((i, k) => <span key={i} className="actb"><Pic k={`step:${k + 1}|${d.own[i].art}`} /></span>)}</div>

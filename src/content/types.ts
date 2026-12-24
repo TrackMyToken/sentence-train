@@ -281,6 +281,8 @@ export interface SceneStory {
   cast?: Cast;
   actors: Actor[];
   beats: Beat[];
+  /** pictures that only the code of a game knows, so that the phone can fetch them ahead */
+  pics?: string[];
 }
 
 /** who plays which part in a world's scenes */

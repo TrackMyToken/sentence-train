@@ -30,8 +30,8 @@ function filesOf(piece: unknown): string[] {
   };
   walk(piece);
   const out: string[] = [];
-  // a picture can be made of others ("why:leo-is/sad|lost:sticker/kite"), move (two frames), or be a friend who talks and cheers
-  for (const p of pics) for (const k of p.split(/[|:;]/)) for (const one of [k, `${k}1`, `${k}2`, `${k}-talk`, `${k}-cheer`]) if (drawn.has(one)) out.push(artUrl(one));
+  // a picture can be made of others ("why:leo-is/sad|lost:sticker/kite"), move (two frames), or be a friend in all his poses
+  for (const p of pics) for (const k of p.split(/[|:;]/)) for (const one of [k, `${k}1`, `${k}2`, ...['stand', 'talk', 'cheer', 'wow'].map((x) => `${k}-${x}`)]) if (drawn.has(one)) out.push(artUrl(one));
   if ([...pics].some((p) => p.includes('paint/'))) out.push(...art.filter((k) => k.startsWith('paint/')).map(artUrl));
   for (const t of texts) for (const line of t.includes(',') ? [t, t.replace(/,/g, '')] : [t]) for (const v of voices) out.push(...clip(line, v));
   return out;

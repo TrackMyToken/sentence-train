@@ -1,5 +1,5 @@
 import { S, text } from './build';
-import { H, K, both, by, rnd, shuffle, stop, type Game } from './special';
+import { H, K, both, by, rnd, shuffle, single, stop, type Game } from './special';
 import type { Case, Day, Episode, Fit, How, Sentence, Sky, Step, Thing, Turn, Voice } from './types';
 
 /*
@@ -127,8 +127,8 @@ const MY_FOODS = ['cake', 'pizza', 'ice cream', 'soup', 'broccoli', 'cheese'];
 export const RULES: { name: string; must: boolean; words: string; art: string }[] = [
   { name: 'run', must: false, words: 'run:doing@leo-do/run', art: 'leo-do/run' }, { name: 'shout', must: false, words: 'shout:doing@leo-do/shout', art: 'leo-do/shout' }, { name: 'jump', must: false, words: 'jump:doing@leo-do/jump', art: 'leo-do/jump' },
   { name: 'touch', must: false, words: 'touch:doing@leo-do/touch it:thing', art: 'leo-do/touch' }, { name: 'climb', must: false, words: 'climb:doing@leo-do/climb', art: 'leo-do/climb' }, { name: 'sing', must: false, words: 'sing:doing@leo-do/sing', art: 'leo-do/sing' },
-  { name: 'quiet', must: true, words: 'be:doing quiet:desc@leo-do/quiet', art: 'leo-do/quiet' }, { name: 'slowly', must: true, words: 'walk:doing@leo-do/tiptoe slowly:desc', art: 'leo-do/tiptoe' }, { name: 'wait', must: true, words: 'wait:doing@leo-do/sit', art: 'leo-do/sit' },
-  { name: 'hands', must: true, words: 'wash:doing@leo-do/wash your:small hands:thing', art: 'leo-do/wash' }, { name: 'bed', must: true, words: 'go:doing to:small bed:where@home/bed', art: 'leo-do/sleep' },
+  { name: 'quiet', must: true, words: 'be:doing quiet:desc@leo-do/quiet', art: 'leo-do/quiet' }, { name: 'slowly', must: true, words: 'walk:doing@leo-do/tiptoe slowly:desc@icon/slowly', art: 'leo-do/tiptoe' }, { name: 'wait', must: true, words: 'wait:doing@leo-do/sit', art: 'leo-do/sit' },
+  { name: 'hands', must: true, words: 'wash:doing@leo-do/wash your_hands:thing@icon/hands', art: 'leo-do/wash' }, { name: 'bed', must: true, words: 'go:doing to:small bed:where@home/bed', art: 'leo-do/sleep' },
 ];
 export const rule = (r: (typeof RULES)[number], end: Sentence['end'] = '!') => S(r.must ? `You:who@icon/you must:small@icon/must ${r.words}` : `Don’t:ask@icon/dont ${r.words}`, end);
 
@@ -177,7 +177,7 @@ const SUSPECTS: { who: string; voice: Voice; alibi: string }[] = [
 ];
 export const DID: { name: string; words: string; art: string }[] = [
   { name: 'cake', words: 'eat:doing@leo-do/eat the:small cake:thing@food/cake', art: 'food/cake' }, { name: 'milk', words: 'drink:doing the:small milk:thing@food/milk', art: 'food/milk' }, { name: 'wall', words: 'draw:doing@leo-do/draw on_the_wall:where', art: 'school/crayon' },
-  { name: 'vase', words: 'break:doing the:small vase:thing@prop/vase', art: 'prop/vase' }, { name: 'ball', words: 'take:doing my:small ball:thing@sticker/ball', art: 'sticker/ball' }, { name: 'hands', words: 'wash:doing@leo-do/wash your:small hands:thing', art: 'leo-do/wash' },
+  { name: 'vase', words: 'break:doing the:small vase:thing@prop/vase', art: 'prop/vase' }, { name: 'ball', words: 'take:doing my:small ball:thing@sticker/ball', art: 'sticker/ball' }, { name: 'hands', words: 'wash:doing@leo-do/wash your_hands:thing@icon/hands', art: 'leo-do/wash' },
 ];
 export const didYou = (d: (typeof DID)[number]) => S(`Did:ask@icon/ask you:who@icon/you ${d.words}`, '?');
 const CASES: Omit<Case, 'suspects' | 'guilty' | 'q' | 'card'>[] = [
@@ -223,15 +223,15 @@ const at = (i: number, n: number) => (i === 0 ? 0 : i === n - 1 ? 2 : 1);
 /* ---------- Day 59: it is a thing that… ---------- */
 type Riddle = { name: string; art: string; animal: boolean; /** a clue that is not so easy */ hint: string; /** the sentence of the day */ key: string };
 export const RIDDLES: Riddle[] = [
-  { name: 'bird', art: 'sticker/bird', animal: true, hint: 'has:doing two:desc legs:thing', key: 'can:small fly:doing@leo-as/bird' }, { name: 'fish', art: 'sticker/fish', animal: true, hint: 'has:doing no:desc legs:thing', key: 'can:small swim:doing@leo-do/swim' },
-  { name: 'frog', art: 'sticker/frog', animal: true, hint: 'is:doing green:desc', key: 'can:small jump:doing@leo-do/jump' }, { name: 'cow', art: 'sticker/cow', animal: true, hint: 'lives:doing on_a_farm:where@bg/farm', key: 'says:doing@icon/note moo:thing' },
-  { name: 'elephant', art: 'sticker/elephant', animal: true, hint: 'is:doing very:small big:desc', key: 'has:doing a:small long:desc@icon/long nose:thing' },
-  { name: 'book', art: 'sticker/book', animal: false, hint: 'has:doing many:desc pictures:thing', key: 'you:who@icon/you can:small read:doing@leo-do/read' }, { name: 'chair', art: 'home/chair', animal: false, hint: 'has:doing four:desc legs:thing', key: 'you:who@icon/you can:small sit_on:doing@leo-do/sit' },
-  { name: 'hat', art: 'sticker/hat', animal: false, hint: 'is:doing for:small your:small head:thing', key: 'you:who@icon/you can:small wear:doing@leo-too/hat' }, { name: 'car', art: 'sticker/car', animal: false, hint: 'has:doing four:desc wheels:thing', key: 'you:who@icon/you can:small drive:doing@leo-do/drive' },
-  { name: 'apple', art: 'sticker/apple', animal: false, hint: 'is:doing red:desc@icon/red and:small round:desc', key: 'you:who@icon/you can:small eat:doing@leo-do/eat' }, { name: 'bell', art: 'school/bell', animal: false, hint: 'is:doing yellow:desc@icon/yellow', key: 'can:small ring:doing@icon/loud' },
+  { name: 'bird', art: 'sticker/bird', animal: true, hint: 'has:doing two:desc legs:thing', key: 'can_fly:doing@leo-as/bird' }, { name: 'fish', art: 'sticker/fish', animal: true, hint: 'has:doing no:desc legs:thing', key: 'can_swim:doing@leo-do/swim' },
+  { name: 'frog', art: 'sticker/frog', animal: true, hint: 'is:doing green:desc', key: 'can_jump:doing@leo-do/jump' }, { name: 'cow', art: 'sticker/cow', animal: true, hint: 'lives:doing on_a_farm:where@bg/farm', key: 'says:doing@icon/note moo:thing@sticker/cow' },
+  { name: 'elephant', art: 'sticker/elephant', animal: true, hint: 'is:doing very:small big:desc', key: 'has:doing a_long_nose:thing@icon/long' },
+  { name: 'book', art: 'sticker/book', animal: false, hint: 'has:doing many:desc pictures:thing', key: 'you_can:who@icon/you read:doing@leo-do/read' }, { name: 'chair', art: 'home/chair', animal: false, hint: 'has:doing four:desc legs:thing', key: 'you_can:who@icon/you sit_on:doing@leo-do/sit' },
+  { name: 'hat', art: 'sticker/hat', animal: false, hint: 'is:doing for:small your:small head:thing', key: 'you_can:who@icon/you wear:doing@leo-too/hat' }, { name: 'car', art: 'sticker/car', animal: false, hint: 'has:doing four:desc wheels:thing', key: 'you_can:who@icon/you drive:doing@leo-do/drive' },
+  { name: 'apple', art: 'sticker/apple', animal: false, hint: 'is:doing red:desc@icon/red and:small round:desc', key: 'you_can:who@icon/you eat:doing@leo-do/eat' }, { name: 'bell', art: 'school/bell', animal: false, hint: 'is:doing yellow:desc@icon/yellow', key: 'can_ring:doing@icon/loud' },
 ];
 const kindOf = (r: Riddle) => (r.animal ? 'an:small animal:thing@icon/animal' : 'a:small thing:thing@icon/thing');
-export const itIsThat = (r: Riddle, end: Sentence['end'] = '.') => S(`It:who@icon/this is:doing ${kindOf(r)} that:small@icon/that ${r.key}`, end);
+export const itIsThat = (r: Riddle, end: Sentence['end'] = '.') => S(`It_is:who@icon/this ${kindOf(r).replace(':small ', '_')} that:small@icon/that ${r.key}`, end);
 const itIsA = (r: Riddle) => S(`It:who@icon/this is:doing ${kindOf(r)}`);
 const itAlso = (r: Riddle) => S(`It:who@icon/this ${r.hint}`);
 const iThink = (r: Riddle) => S(`I:who@icon/me think:doing@icon/think it_is:small ${an(r.name)}:small ${r.name}:thing@${r.art}`, '!');
@@ -239,7 +239,7 @@ const isItA = (r: Riddle) => `Is it ${an(r.name)} ${r.name}?`;
 
 /* ---------- Day 60: the big show ---------- */
 export const ASKS: { name: string; word: string; rest: string; art: string }[] = [
-  { name: 'friend', word: 'Who', rest: 'is:doing your:small best:desc friend:who@people/mia-stand', art: 'people/mia-stand' }, { name: 'like', word: 'What', rest: 'do:small you:who@icon/you like:doing@icon/heart', art: 'icon/heart' },
+  { name: 'friend', word: 'Who', rest: 'is:doing your_best:small friend:who@people/mia-stand', art: 'people/mia-stand' }, { name: 'like', word: 'What', rest: 'do:small you:who@icon/you like:doing@icon/heart', art: 'icon/heart' },
   { name: 'live', word: 'Where', rest: 'do:small you:who@icon/you live:doing@home/tent', art: 'home/tent' }, { name: 'sleep', word: 'When', rest: 'do:small you:who@icon/you sleep:doing@leo-do/sleep', art: 'leo-do/sleep' },
   { name: 'happy', word: 'Why', rest: 'are:doing you:who@icon/you happy:desc@leo-is/happy', art: 'leo-is/happy' }, { name: 'name', word: 'What', rest: 'is:doing your:small name:thing', art: 'people/leo-wave' },
   { name: 'play', word: 'Who', rest: 'do:small you:who@icon/you play:doing@leo-do/play with:small', art: 'leo-do/play' }, { name: 'eat', word: 'What', rest: 'do:small you:who@icon/you eat:doing@leo-do/eat', art: 'leo-do/eat' },
@@ -279,7 +279,7 @@ function wheel(right: string, pool: string[]) {
 
 const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' | 'lock'>, Game> = {
   fit: {
-    hoot: 'A spider with a needle! Come in!', caption: 'The little tailor!',
+    hoot: 'A spider with a needle! Come in!', caption: 'The little tailor!', pics: ['sticker/hat', 'food/soup'],
     build: () => ({ g: 'fit', rounds: shuffle(CUSTOMERS).map(({ thing: t, how, ...c }) => ({ ...c, s: tooMuch(t, how) })) }),
     lines: (d) => [
       ...by([ESAY.fit, ESAY.fitNext, ESAY.fitMake, ESAY.fitEnd, ...CUSTOMERS.map((c) => c.q)], H(d)),
@@ -287,7 +287,7 @@ const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' |
     ],
   },
   heads: {
-    hoot: 'One snake, and two heads! Hello, hello!', caption: 'Feed the two heads!',
+    hoot: 'One snake, and two heads! Hello, hello!', caption: 'Feed the two heads!', pics: ['people/sid-stand', 'people/sid-cheer'],
     build: (day) => ({
       g: 'heads',
       rounds: shuffle(HEADS).slice(0, 4).map(([a, b], i) => ({ s: twoHeads(a, b), card: day.cards[i].id, tray: shuffle([{ name: a, art: FOOD[a], sam: false }, { name: b, art: FOOD[b], sam: true }]) })),
@@ -301,6 +301,7 @@ const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' |
   },
   whisper: {
     hoot: 'Shh! Who is sleeping there?', caption: 'Shh! Whisper!',
+    pics: ['people/hugo-sleep', 'people/hugo-chair', 'people/hugo-cheer', 'people/leo-stand', 'people/leo-jump', 'leo-do/tiptoe', 'leo-do/shout', 'sticker/ball'],
     // first of all: be quiet; and nobody goes to bed or washes his hands on the way to the ball
     build: (day) => {
       const rest = day.cards.filter((c) => !/quiet|bed|hands/.test(c.id));
@@ -312,7 +313,7 @@ const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' |
     ],
   },
   weather: {
-    hoot: 'Is that a cloud? With a face?', caption: 'Make the weather!',
+    hoot: 'Is that a cloud? With a face?', caption: 'Make the weather!', pics: ['people/puffy-cheer', 'people/puffy-rainbow'],
     build: (day) => ({
       g: 'weather',
       rounds: shuffle(['rain', 'snow', 'wind', 'sun'] as Sky[]).map((sky) => { const w = shuffle(WHENS.filter((x) => x.sky === sky))[0], s = whenI(w); return { name: w.name, art: w.art, s, card: cardOf(day, s), sky, wish: w.wish! }; }),
@@ -320,11 +321,11 @@ const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' |
     }),
     lines: (d) => [
       ...by([ESAY.weather, ESAY.weatherPick, ...Object.values(ESAY.sky), ESAY.weatherSay, ESAY.weatherYou, ESAY.weatherEnd], H(d)),
-      ...WHENS.filter((w) => w.sky).flatMap((w) => by([w.wish!, text(whenI(w))], K(d))), ...WEATHER_ASKS.flatMap((a): [string, Voice][] => [[a.q, H(d)], [text(a.hint), K(d)]]),
+      ...WHENS.filter((w) => w.sky).flatMap((w) => by([w.wish!, text(whenI(w))], K(d))), ...WEATHER_ASKS.flatMap((a): [string, Voice][] => [[a.q, H(d)], [text(a.hint), K(d)], ...single(a.hint)]),
     ],
   },
   lock: {
-    hoot: 'A door of stone! And two wheels!', caption: 'Open the doors!',
+    hoot: 'A door of stone! And two wheels!', caption: 'Open the doors!', pics: ['people/mummy-mum', 'bg/pyramid'],
     build: (day) => {
       const lists = day.review!.map((l) => shuffle(l)), friends = shuffle(BEHIND);
       return {
@@ -367,7 +368,7 @@ const WHAT_HAPPENS: Record<Extract<Explain, 'case' | 'film' | 'pot' | 'riddle' |
     lines: (d) => [...by([ESAY.film, ESAY.filmAction, ESAY.cut, ESAY.filmYou, ESAY.filmEnd], H(d)), [ESAY.action, K(d)], ...FILMS.flatMap((f) => both(d, f.s))],
   },
   pot: {
-    hoot: 'Bubble, bubble! Something smells good!', caption: 'Cook with me!',
+    hoot: 'Bubble, bubble! Something smells good!', caption: 'Cook with me!', pics: ['food/pudding'],
     build: (day) => ({
       g: 'pot',
       recipes: RECIPES.map((r) => ({
@@ -399,7 +400,7 @@ const WHAT_HAPPENS: Record<Extract<Explain, 'case' | 'film' | 'pot' | 'riddle' |
     },
     lines: (d) => [
       ...by([ESAY.riddle, ESAY.riddleMore, ESAY.riddleNo, ESAY.riddleYes, ESAY.riddleOwn, ESAY.riddleTell, ESAY.banana, ESAY.riddleWon, ESAY.riddleEnd], H(d)), ...by([ESAY.no, ESAY.yes], K(d)),
-      ...RIDDLES.flatMap((r): [string, Voice][] => [...by([text(itIsA(r)), text(itAlso(r)), text(itIsThat(r)), isItA(r)], H(d)), ...by([text(iThink(r)), text(itIsThat(r))], K(d))]),
+      ...RIDDLES.flatMap((r): [string, Voice][] => [...by([text(itIsA(r)), text(itAlso(r)), text(itIsThat(r)), isItA(r)], H(d)), ...by([text(iThink(r)), text(itIsThat(r))], K(d)), ...single(itAlso(r))]),
     ],
   },
   show: {

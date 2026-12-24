@@ -48,6 +48,16 @@ import { d47 } from './days/d47';
 import { d48 } from './days/d48';
 import { d49 } from './days/d49';
 import { d50 } from './days/d50';
+import { d51 } from './days/d51';
+import { d52 } from './days/d52';
+import { d53 } from './days/d53';
+import { d54 } from './days/d54';
+import { d55 } from './days/d55';
+import { d56 } from './days/d56';
+import { d57 } from './days/d57';
+import { d58 } from './days/d58';
+import { d59 } from './days/d59';
+import { d60 } from './days/d60';
 import type { Day, Unit } from './types';
 
 export const UNITS: Unit[] = [
@@ -67,7 +77,7 @@ export const UNITS: Unit[] = [
 export const DAYS: Day[] = [d01, d02, d03, d04, d05, d06, d07, d08, d09, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21, d22, d23, d24, d25,
   d26, d27, d28, d29, d30, d31, d32, d33, d34, d35,
   d36, d37, d38, d39, d40, d41, d42, d43, d44, d45,
-  d46, d47, d48, d49, d50];
+  d46, d47, d48, d49, d50, d51, d52, d53, d54, d55, d56, d57, d58, d59, d60];
 
 /** planned course, so the map can show the whole path */
 export const PLAN: { unit: number; title: string }[] = [

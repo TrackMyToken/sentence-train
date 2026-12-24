@@ -1,7 +1,7 @@
 # Sentence Train
 
 A phone-first web app that teaches young children (around 4–6) to build English sentences.
-Hoot the owl leads one short lesson a day, 50 days in all: a few things from earlier days, an animated story
+Hoot the owl leads one short lesson a day, 60 days in all: a few things from earlier days, an animated story
 in a new place with a new friend, saying it with Leo, a moving game ("Walk like a duck!"), a new kind of game
 every day, one new "magic words" sentence, and "Your turn". From Day 21 every lesson also has a free chat. The phone listens by itself, so the child
 talks, hears their own voice, and nobody has to tap. A pause button is always there, and a lesson that was stopped
@@ -19,7 +19,8 @@ npm run dev
 - `src/content/days/dNN.ts`: one file per day (sentences, scenes, story, chant, tip).
 - `src/content/course.ts`: units, the planned path, and which days are built.
 - `src/content/lines.ts`: everything Hoot says that is not a course sentence.
-- `src/content/games.ts`, `src/content/more.ts`: the special games of the days; their screens are in `src/games/`.
+- `src/content/games.ts`, `more.ts`, `together.ts` (days 41 to 50) and `explain.ts` (days 51 to 60): the special games
+  of the days; their screens are in `src/games/`.
 - `src/content/moves.ts`: the moving game of every day, and the order of the games in a lesson (`flowOf`).
 - `src/content/magic.ts`: magic words, 60 everyday sentences ("Help me, please!", "Can I play too?"), each with two
   little situations where the child's voice makes something happen, and one idea for home. A lesson teaches the next
@@ -39,6 +40,9 @@ npm run dev
 - Beginner English first (days 1 to 31: naming, describing, who is doing what, likes, can, where, how many, mine and
   yours, asking), then yesterday (32 to 34), tomorrow (35), because and stories (37 to 39). Cambridge's tests for
   children (Starters, Movers, Flyers) put the same things in the same order.
+- Days 41 to 50: the child starts the talk (wishes, ideas, asking somebody, his own day, the phone, there is, who is it,
+  bigger, the biggest). Days 51 to 60: he explains (too big, but, don't, when, did you, going to, a recipe, a thing
+  that, all the question words).
 - Every fourth or fifth day is a review day. Every lesson starts with old sentences the child has to remember.
 - Ready-made sentences (magic words) and moving games from the first day, listening before speaking, no correcting.
 - A lesson takes about ten minutes. It cannot replace people who talk with the child: every lesson ends with one

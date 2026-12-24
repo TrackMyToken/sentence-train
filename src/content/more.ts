@@ -258,7 +258,7 @@ const itIsA = (n: string, art: string) => S(`It:who@owl/think is:doing ${/^[aeio
 export function moreEpisode(key: More, day: Day, world: World): SceneStory {
   const g = MORE[key];
   const beats: Beat[] = [{ do: 'say', who: 'hoot', voice: 'hoot', text: g.hoot }, { do: 'clear' }, { do: 'game', game: g.build(day) }];
-  return scene(world, g.caption, beats);
+  return { ...scene(world, g.caption, beats), pics: g.pics };
 }
 export const isMore = (e: Episode): e is More => e in MORE;
 
@@ -269,5 +269,19 @@ export function moreLines(day: Day): [string, Voice][] {
   return [[MUM.oops, H(day)], ...mine.flatMap((e): [string, Voice][] => [[MORE[e].hoot, 'hoot'], ...MORE[e].lines(day)])];
 }
 
-/** a friend from an earlier day comes back with one of their questions */
-export const friendTurns = (days: Day[]): { day: Day; turn: Turn }[] => days.flatMap((day) => (day.chat && day.world ? day.chat.map((turn) => ({ day, turn })) : []));
+/**
+ * a friend from one of the last eight days comes back with one of their questions: always the same one for a lesson,
+ * so that the start page can fetch it, never one that was asked before an earlier lesson, and none that goes on ("And you?")
+ */
+export function friendOf(day: Day, days: Day[]) {
+  const asked = new Set<Turn>();
+  let friend: { day: Day; turn: Turn } | undefined;
+  for (const { n } of days.filter((d) => d.n <= day.n)) {
+    const all = days.filter((d) => d.n < n && d.n >= n - 8).flatMap((d) => (d.chat && d.world ? d.chat.map((turn) => ({ day: d, turn })) : [])).filter((f) => !/^And /.test(f.turn.q));
+    // 4 and 3 give every lesson another friend
+    const at = all.length ? (n * 4 + 3) % all.length : 0;
+    friend = [...all.slice(at), ...all.slice(0, at)].find((f) => !asked.has(f.turn)) ?? all[at];
+    if (friend) asked.add(friend.turn);
+  }
+  return friend;
+}

@@ -207,7 +207,7 @@ export const MORE_THAN = { big: 'bigger', small: 'smaller', fast: 'faster', slow
 const a = (n: string) => (/^[aeiou]/.test(n) ? 'an' : 'a');
 const Up = (t: string) => t[0].toUpperCase() + t.slice(1);
 export const thanIs = (x: (typeof RIVALS)[number], end: Sentence['end'] = '.') =>
-  S(`${Up(a(x.win[0]))}:small ${x.win[0]}:who@${x.win[0]} is:doing ${MORE_THAN[x.kind]}:desc@icon/more than:small ${a(x.lose[0])}:small ${x.lose[0]}:thing@${x.lose[0]}`, end);
+  S(`${Up(a(x.win[0]))}_${x.win[0]}:who@${x.win[0]} is:doing ${MORE_THAN[x.kind]}:desc@icon/more than:small ${a(x.lose[0])}_${x.lose[0]}:thing@${x.lose[0]}`, end);
 
 /* ---------- Day 50: the biggest of all ---------- */
 type Hero = [name: string, size: number, voice: Voice, noise: string];
@@ -222,7 +222,7 @@ export const HEROES: { kind: 'big' | 'small' | 'fast' | 'slow' | 'tall' | 'loud'
   { kind: 'fast', three: ['rocket', 'car', 'cow'] }, { kind: 'fast', three: ['car', 'dog', 'duck'] }, { kind: 'slow', three: ['snail', 'dog', 'bunny'] }, { kind: 'loud', three: ['lion', 'cat', 'mouse'] }, { kind: 'loud', three: ['elephant', 'duck', 'frog'] }, { kind: 'strong', three: ['bear', 'bunny', 'duck'] },
 ];
 export const MOST = { big: 'biggest', small: 'smallest', fast: 'fastest', slow: 'slowest', tall: 'tallest', loud: 'loudest', strong: 'strongest' };
-export const mostIs = (x: (typeof HEROES)[number], end: Sentence['end'] = '!') => S(`The:small ${x.three[0]}:who@${x.three[0]} is:doing the:small ${MOST[x.kind]}:desc@crown`, end);
+export const mostIs = (x: (typeof HEROES)[number], end: Sentence['end'] = '!') => S(`The_${x.three[0]}:who@${x.three[0]} is:doing the_${MOST[x.kind]}:desc@crown`, end);
 export const bestArt = (x: (typeof HEROES)[number]) => { const k = Math.max(...x.three.map((n) => HERO[n][1])); return `best:0|${x.three.map((n) => `sticker/${n}*${Math.round(16 + (HERO[n][1] / k) * 24)}`).join('|')}`; };
 
 export const LSAY = {
@@ -276,7 +276,7 @@ const LOOKING: Record<Extract<Together, 'scope' | 'guess' | 'drop' | 'contest' |
       };
     },
     lines: (d) => [
-      ...by([LSAY.scope, LSAY.scopeNext, LSAY.scopeTell, LSAY.scopeEnd], H(d)), [text(YES_THERE), K(d)], [text(NO_THERE), K(d)],
+      ...by([LSAY.scope, LSAY.scopeNext, LSAY.scopeTell, LSAY.scopeEnd], H(d)), [text(YES_THERE), K(d)], [text(NO_THERE), K(d)], ...single(YES_THERE), ...single(NO_THERE),
       ...LOOK.flatMap((x): [string, Voice][] => [[isThere(x), H(d)], [howMany(x), H(d)], ...[1, 2, 3, 4, 5].map((n) => thereIs(n, x.one, x.many, x.art, '', '!')).flatMap((s): [string, Voice][] => [[text(s), K(d)], ...single(s)])]),
     ],
   },

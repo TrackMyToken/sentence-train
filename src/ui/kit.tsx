@@ -76,6 +76,8 @@ const PLACEHOLDER: Record<string, string> = {
   'icon/clock': '⏱️',
   'icon/you': '🫵',
   'icon/we': '👫',
+  'icon/hands': '👐',
+  'icon/slowly': '🐢',
 };
 const personal: Record<string, string> = {}; // art keys replaced on this device (child's own character pictures)
 /** pictures a grown-up may replace on the device with their own child's cartoon */

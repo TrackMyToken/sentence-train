@@ -49,7 +49,7 @@ export function Grownups({ onBack }: { onBack: () => void }) {
         <p>One day = one short lesson of about 10 minutes. The app leads: a few things from earlier days, an animated story, saying it with Leo, a moving game, other games, new <b>magic words</b>, and finally <b>Your turn</b>, where your child says sentences about pictures.</p>
         <p><b>The big ear</b> 👂 means: now your child talks. The phone listens by itself and plays your child's own voice back, so nobody has to tap. If a very soft voice is not heard, tap <b>Said it!</b></p>
         <p>Sit with them when they talk. Count a full sentence as right even with small mistakes. If they say one word ("dog!"), say the full sentence back happily and let them copy it.</p>
-        <p>One new day each day. If a day felt hard, play it again tomorrow instead of moving on. Every lesson starts with old sentences that your child has to remember, because that is what makes them stay.</p>
+        <p>One new day each day. If a day felt hard, play it again tomorrow instead of moving on. After Day 60 the first page brings back the lesson that your child played the longest ago. Every lesson starts with old sentences that your child has to remember, because that is what makes them stay.</p>
         <p><b>Break?</b> Tap the pause button at the top right, at any time. The voice, the music, the microphone and the pictures stop, and the green button goes on from the same place. If you leave the app, it takes a break by itself.</p>
         <p><b>No time to finish?</b> Just stop. The lesson keeps your place: the next time, <b>Go on</b> continues with the same game.</p>
         <p>The screen stays on during a lesson. If the phone still goes dark, choose a longer <b>Auto-Lock</b> (iPhone Settings, Display &amp; Brightness).</p>
@@ -63,14 +63,15 @@ export function Grownups({ onBack }: { onBack: () => void }) {
         <p><b>The first weeks:</b> a lot of listening, single words and magic words. A quiet child is learning too. Some children listen for weeks before they talk.</p>
         <p><b>After a few months</b> with the lessons and a little English at home every day: short sentences of their own, questions, small talks. Speaking like a child who grew up with English takes years, and people to talk to. This app is the start.</p>
         <p><b>Mistakes are steps forward.</b> "He like apples" and "I goed" are normal for a long time, for English children too. Do not correct. Say it back the right way and smile: "Yes, he likes apples!"</p>
-        <p><b>The order</b> goes from things your child sees to who is doing what, where things are, what is mine and yours, and only then to yesterday and tomorrow. The big English courses for children go the same way.</p>
+        <p><b>The order</b> goes from things your child sees to who is doing what, where things are, what is mine and yours, then to yesterday and tomorrow, and at the end to comparing and explaining. The big English courses for children go the same way.</p>
 
         <h2>How your child starts to talk freely</h2>
         <p><b>Days 1 to 20</b> give your child the sentences. <b>From Day 21</b> every lesson also has <b>Chat time</b>: a friend asks a question with no single right answer, and your child answers in their own words. The friend waits, listens, and answers back.</p>
+        <p><b>From Day 41</b> your child leads the talk: has wishes and ideas, knocks and asks, talks on the phone, finds out who is the biggest. <b>From Day 51</b> your child explains: what is wrong, what comes first, what is going to happen, and why. On <b>Day 60</b> your child has a big show with the friends, and asks them the questions.</p>
         <p>There is no wrong answer in Chat time. If nothing comes, Leo shows his own answer and the phone listens again. Let your child say it or change it: "I like dogs" can become "I like cars".</p>
         <p><b>Every day has a moving game.</b> Put the phone on a table, stand back and do it together: walk like a duck, freeze, run and bring something red. Children keep a word much longer when their whole body has done it. No space, or in the car? Tap <b>Not now</b>. With the <b>Magic mirror</b> your child sees themselves in the front camera. The picture stays inside this phone and is never recorded.</p>
         <p>From Day 22 a friend from an earlier day also drops in with a question, so old topics keep coming back. On the first page you find <b>Talk with a friend</b>: two minutes in the car or before bed is perfect.</p>
-        <p>The biggest help is you. Ask the same questions yourself during the day, wait a little longer than feels natural, and say the answer back in a full sentence. After Day 40, ten minutes of real talk in English every day matters more than any app.</p>
+        <p>The biggest help is you. Ask the same questions yourself during the day, wait a little longer than feels natural, and say the answer back in a full sentence. After Day 60, ten minutes of real talk in English every day matters more than any app.</p>
         <p>When a lesson starts, the phone may ask if it can use the microphone: tap <b>Allow</b>. Recordings are played back once and then forgotten. They are never saved and never sent anywhere. If you say no, the lessons still work: your child just says the answer out loud.</p>
 
         <h2>Word colours</h2>

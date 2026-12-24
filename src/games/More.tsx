@@ -468,7 +468,7 @@ function Lever({ at, onPull, hint }: { at: number; onPull: (i: number) => void; 
   return (
     <div className="lever9" ref={track}>
       {WHEN.map(([icon, name], i) => <motion.button key={name} aria-label={name} {...wobble(hint === i)} onClick={() => onPull(i)}>{icon}</motion.button>)}
-      <motion.i drag="x" dragConstraints={track} dragElastic={0} dragSnapToOrigin={false} animate={{ left: at < 0 ? '50%' : `${16.7 + at * 33.3}%`, x: 0 }} onDragEnd={(_, p) => { const box = track.current!.getBoundingClientRect(); onPull(Math.max(0, Math.min(2, Math.floor(((p.point.x - window.scrollX - box.left) / box.width) * 3)))); }} />
+      <motion.i drag="x" dragSnapToOrigin dragConstraints={track} dragElastic={0} dragMomentum={false} animate={{ left: at < 0 ? '50%' : `${16.7 + at * 33.3}%` }} onDragEnd={(_, p) => { const box = track.current!.getBoundingClientRect(); onPull(Math.max(0, Math.min(2, Math.floor(((p.point.x - window.scrollX - box.left) / box.width) * 3)))); }} />
     </div>
   );
 }

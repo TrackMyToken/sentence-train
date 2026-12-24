@@ -10,7 +10,8 @@ import { fetchLesson } from './SessionScreen';
 
 export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onPlay: (dayId: string, fresh?: boolean) => void; onVisit: (dayId: string) => void; onMagic: (id: string) => void; onStickers: () => void; onGrownups: () => void }) {
   const p = useProgress();
-  const next = DAYS.find((d) => !p.done[d.id]) || DAYS[DAYS.length - 1];
+  // the first lesson he has not played; when he has played them all: of those with a free talk, the one he played the longest ago
+  const next = DAYS.find((d) => !p.done[d.id]) ?? DAYS.filter((d) => d.chat).reduce((a, b) => (p.done[b.id].at < p.done[a.id].at ? b : a));
   const doneCount = Object.keys(p.done).length;
   // friends he has met can be visited again for a little talk, newest first
   const friends = DAYS.filter((d) => d.chat && d.world && d.scene?.cast?.host.id !== 'mum' && p.done[d.id]).reverse();

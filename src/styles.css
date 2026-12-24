@@ -714,12 +714,12 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .wool5 > i { left: 33%; top: 49%; width: 35%; height: 9%; border-radius: 30px; background: repeating-linear-gradient(90deg, #ff5a3c 0 7px, #ffe9c9 7px 14px); } .wool5 > u { left: 54%; top: 55%; width: 11%; border-radius: 0 0 5px 5px; transition: height .1s; }
 .box5 { position: absolute; right: -34%; bottom: 0; width: 44%; } .box5 > span { display: block; } .box5 .pic { width: 100%; }
 .bowl5 { position: absolute; left: 28%; bottom: 3%; width: 46%; } .bowl5 .pic { width: 100%; }
-.slider5 { display: grid; grid-template-columns: 40px 1fr 62px; align-items: center; gap: 8px; margin: 16px 2px 20px; } .slider5 > span { text-align: center; line-height: 1; } .slider5 .pic { width: 100%; } .slider5 .less { font-size: 30px; } .slider5 .more { font-size: 48px; }
+.slider5 { display: grid; grid-template-columns: 40px 1fr 62px; align-items: center; gap: 8px; margin: 16px 2px 20px; } .slider5 > span { text-align: center; line-height: 1; } .slider5 .pic { width: 100%; } .slider5 .less { font-size: 30px; } .slider5 .more { font-size: 48px; } .slider5 .less .pic.ph { font-size: 28px; } .slider5 .more .pic.ph { font-size: 50px; line-height: 1.1; }
 .slider5 input { -webkit-appearance: none; appearance: none; width: 100%; height: 66px; margin: 0; background: transparent; touch-action: none; }
 .slider5 input::-webkit-slider-runnable-track { height: 24px; border-radius: 14px; background: rgba(255, 255, 255, .75); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .14); }
 .slider5.help input::-webkit-slider-runnable-track { background: linear-gradient(90deg, transparent var(--from), #48c774 var(--from) var(--to), transparent var(--to)), rgba(255, 255, 255, .75); }
 .slider5 input::-webkit-slider-thumb { -webkit-appearance: none; width: 62px; height: 62px; margin-top: -19px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #ffe98a, #ffc21f); border: 5px solid #fff; box-shadow: 0 5px 12px rgba(0, 0, 0, .28); }
-.snake5 { position: absolute; left: 28%; bottom: 1%; width: 44%; z-index: 6; } .snake5 > .pic { width: 100%; } .snake5 > span { position: absolute; width: 26%; z-index: 3; } .snake5 > span .pic { width: 100%; }
+.snake5 { position: absolute; left: 34%; bottom: 1%; width: 33%; z-index: 6; } .snake5 > .pic { width: 100%; } .snake5 > span { position: absolute; width: 26%; z-index: 3; } .snake5 > span .pic { width: 100%; }
 .stage:has(.snake5) .actor[data-id=sid], .stage:has(.giant5) .actor[data-id=hugo], .stage:has(.sneak5) .actor[data-id=leo], .stage:has(.walk5) .actor[data-id=leo] { opacity: 0 !important; }
 .think5 { position: absolute; left: 72%; top: 6%; width: 26%; aspect-ratio: 1; padding: 2%; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #b79bff; z-index: 8; } .think5 .pic { width: 100%; }
 .acts.feed5 { grid-template-columns: 1fr 1.15fr 1fr; align-items: center; } .feed5 .actb { font-weight: 800; font-size: 20px; color: var(--ink); } .feed5 .actb > b { display: block; font-size: 46px; line-height: 1.15; }
@@ -729,7 +729,7 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 .sign5 { width: 150px; margin: 6px auto 12px; padding: 12px; border-radius: 24px; background: #fff; box-shadow: 0 0 0 6px #ffd23f, 0 10px 0 4px rgba(0, 0, 0, .13); } .sign5 .pic { width: 100%; }
 .sky5 { position: absolute; inset: 0; overflow: hidden; z-index: 5; pointer-events: none; transition: opacity .4s, background .6s; border-radius: inherit; } .sky5 > b { position: absolute; font-size: 6cqw; line-height: 1; }
 .sky5.rain { background: rgba(40, 60, 110, .42); } .sky5.snow { background: rgba(225, 240, 255, .42); } .sky5.wind { background: rgba(170, 200, 190, .25); } .sky5.sun { background: radial-gradient(circle at 50% 12%, rgba(255, 236, 130, .85), transparent 62%); } .sky5 > .sun5 { left: 41%; top: 1%; font-size: 17cqw; }
-.acts.n4 .yes9 .pic.ph { font-size: 50px; line-height: 1.5; }
+.acts.n4 .yes9 .pic.ph { font-size: 50px; line-height: 1.5; } .emo5 .pic.ph { font-size: 62px; line-height: 1.4; }
 .clouds5 { display: grid; grid-template-columns: repeat(3, 1fr); margin: 4px 0 10px; } .clouds5 button { font-size: 92px; line-height: 1.15; touch-action: none; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .18)); }
 .gate5 { position: absolute; left: 36.4%; top: 14.5%; width: 27.4%; height: 48%; z-index: 4; overflow: hidden; background: radial-gradient(circle at 50% 60%, #6b4a1f, #241503); border-radius: 3px; }
 .gate5 > span { position: absolute; left: 6%; right: 6%; bottom: -3%; } .gate5 .pic { width: 100%; }
@@ -789,6 +789,8 @@ h1 { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0
 
 /* ---------- magic words: his voice makes things happen ---------- */
 .actor .pic.ph { font-size: calc(var(--w) * .82cqw); width: 100%; }
+/* a symbol the friend talks about is as big as a picture */
+.clue8 > .pic.ph { font-size: 19cqw; line-height: 1.15; }
 .night9 { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(circle at 18% 16%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 44% 9%, #fff 0 1px, transparent 2px), radial-gradient(circle at 63% 20%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 84% 12%, #fff 0 1px, transparent 2px), rgba(10, 18, 66, .62); }
 .sparks9 { position: absolute; inset: 0; z-index: 11; pointer-events: none; }
 .sparks9 i { position: absolute; font-style: normal; font-size: 8cqw; line-height: 1; }

@@ -5,8 +5,8 @@ import type { Card, Day, GameData, Sentence, Stop, Voice } from './types';
 export const rnd = (n: number) => Math.floor(Math.random() * n);
 export const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-/** a title for the owl, a small caption, the rounds, and everything that can be said */
-export interface Game { hoot: string; caption: string; build: (day: Day) => GameData; lines: (day: Day) => [string, Voice][] }
+/** a title for the owl, a small caption, the rounds, everything that can be said, and pictures that only the game itself knows */
+export interface Game { hoot: string; caption: string; pics?: string[]; build: (day: Day) => GameData; lines: (day: Day) => [string, Voice][] }
 /** the voices of the host and of Leo */
 export const H = (d: Day) => d.world!.cast.host.voice;
 export const K = (d: Day) => d.world!.cast.kid.voice;

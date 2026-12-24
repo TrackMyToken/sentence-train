@@ -14,7 +14,7 @@ const cards = ASKS.map((a): Card => ({
   id: `show-${a.name}`, s: askIt(a), scene: solo(`did:${a.art}`, 'room', 'bob', 50), ask: WANT[a.name], group: 'ask',
   thing: { name: a.name, art: `did:${a.art}`, home: 'middle', value: a.name },
 }));
-const welcome = S('Hello,:ask@people/leo-wave everybody!_Welcome:who@prop/balloons to:small the:small show:thing@bg/bigstage', '!');
+const welcome = S('Hello,:ask@people/leo-wave everybody!:who@icon/we Welcome:doing@prop/balloons to:small the:small show:thing@bg/bigstage', '!');
 
 export const d60: Day = {
   id: 'd60', n: 60, unit: 10, title: 'Your big show',

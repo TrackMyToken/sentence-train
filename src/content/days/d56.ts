@@ -30,7 +30,7 @@ export const d56: Day = {
   story: [],
   scene: {
     title: 'Who ate the cake?', bg: 'bg/bakery', cast: P.cast,
-    actors: P.actors({ ...prop('plate', 'food/plate', 36, 17, 97), hidden: false }, prop('pippo', 'people/pippo-stand', 60, 23, 97), { ...prop('spot', 'sticker/choc', 91.2, 5.4, 75.5), z: 8 }),
+    actors: P.actors({ ...prop('plate', 'food/plate', 36, 17, 97), hidden: false }, prop('pippo', 'people/pippo-stand', 60, 23, 97), { ...prop('spot', 'sticker/choc', 92, 4.8, 75), z: 8 }),
     beats: [
       ...P.owl('Good morning! But where is the big cake?'),
       ...P.leoComes(),

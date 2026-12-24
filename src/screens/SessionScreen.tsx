@@ -13,7 +13,7 @@ import type { Card, Day, Episode, SceneStory } from '../content/types';
 import { boardEpisode, buildEpisode, catchEpisode, chantEpisode, coachEpisode, echoEpisode, findEpisode, hideEpisode, judgeEpisode, draw, faceEpisode, mysteryEpisode, paintEpisode, popEpisode, snapEpisode, sortEpisode, talkEpisode } from '../content/practice';
 import { SAY, blankEpisode, busEpisode, chatEpisode, countEpisode, fishEpisode, machineEpisode, missingEpisode, detectEpisode, doitEpisode, lunchEpisode, mapEpisode, memoryEpisode, putEpisode, serveEpisode, spotEpisode, tasteEpisode, torchEpisode } from '../content/games';
 import { flowOf, moveEpisode } from '../content/moves';
-import { friendTurns, isMore, moreEpisode } from '../content/more';
+import { friendOf, isMore, moreEpisode } from '../content/more';
 import { EXTRA, titleOf } from '../content/titles';
 import { ScenePlayer } from '../games/ScenePlayer';
 import { Chant, Echo, Intro, Story } from '../games/Learn';
@@ -58,11 +58,9 @@ function warmUp(day: Day, magic: Magic[]): Step[] {
   const [one, two] = magic;
   if (one) steps.push(magicStep(one, pick(['a', 'b']), 'again'));
   // from Day 22 a friend from an earlier day drops in with one of their questions; before that he says one of yesterday's sentences
-  const friends = friendTurns(DAYS.filter((d) => d.n < day.n && d.n >= day.n - 8));
+  const f = friendOf(day, DAYS);
   const before = DAYS.find((d) => d.n === day.n - 1);
-  if (friends.length) {
-    // always the same question for this lesson, so that the start page can fetch it; 4 and 3 give every lesson another one
-    const f = friends[(day.n * 4 + 3) % friends.length];
+  if (f) {
     steps.push({ k: 'scene', label: 'friend', caption: EXTRA.friend, story: chatEpisode({ ...f.day, chat: [f.turn] }, f.day.world!) });
   } else if (before?.world) steps.push({ k: 'scene', label: 'remember', caption: EXTRA.remember, story: talkEpisode(before, before.world, 1) });
   if (two) steps.push(magicStep(two, pick(['a', 'b']), 'again'));
