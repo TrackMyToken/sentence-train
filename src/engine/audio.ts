@@ -317,6 +317,27 @@ export const sfx = {
   drum: () => tone([110, 70], 0.09, 'sine', 0.5),
   /** your turn to talk */
   ding: () => tone([1175, 1568], 0.09, 'sine', 0.2),
+  /** his words did it: something wonderful happens */
+  magic: () => { tone([784, 988, 1175, 1568, 1976, 2349, 3136], 0.065, 'triangle', 0.2); setTimeout(() => tone([1568, 2093, 2637], 0.16, 'sine', 0.1), 420); },
+  bell: () => tone([1318, 1046, 1318, 1046], 0.16, 'sine', 0.25),
+  beep: () => tone([440, 440], 0.16, 'square', 0.08),
+  /** something breaks or bumps */
+  crack: () => { sfx.clap(); tone([220, 130, 70], 0.07, 'sawtooth', 0.12); },
+  snore: () => { tone([70, 95], 0.55, 'sawtooth', 0.05); setTimeout(() => tone([520, 640], 0.28, 'sine', 0.05), 1250); },
+  /** water runs away */
+  flush: () => {
+    if (!ctx || muted || away()) return;
+    const secs = 1.7, buf = ctx.createBuffer(1, secs * ctx.sampleRate, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.min(1, i / 4000) * (1 - i / d.length);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1800, ctx.currentTime);
+    f.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + secs);
+    g.gain.value = 0.35;
+    s.buffer = buf;
+    s.connect(f).connect(g).connect(ctx.destination);
+    s.start();
+  },
   /** everything turns to ice */
   ice: () => tone([1760, 1318, 880], 0.07, 'sine', 0.2),
   tick: (loud = false) => tone([loud ? 1200 : 800], 0.035, 'square', loud ? 0.09 : 0.05),

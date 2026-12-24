@@ -77,7 +77,20 @@ export interface Actor {
 export type Beat =
   /** walk (or glide) an actor to x; walk frames alternate while moving */
   | { do: 'move'; who: string; to: number; secs?: number; walk?: [string, string]; end?: string; together?: boolean }
-  | { do: 'pose'; who: string; art: string; flip?: boolean; splash?: boolean }
+  | { do: 'pose'; who: string; art: string; flip?: boolean; splash?: boolean; motion?: MotionName }
+  /** glide to another place, grow or shrink, all at once; `together`: the next beat starts straight away */
+  | { do: 'go'; who: string; x?: number; y?: number; size?: number; secs?: number; together?: boolean }
+  /** a moving thing stops where it is */
+  | { do: 'halt'; who: string }
+  /** the sun goes down, the sun comes up */
+  | { do: 'light'; to: 'night' | 'day' }
+  | { do: 'sound'; s: 'whoosh' | 'drum' | 'flush' | 'bell' | 'beep' | 'crack' | 'snore' | 'yay' }
+  /**
+   * Magic words: he says them, and his voice makes the next beats happen.
+   * new: Leo says them first; now: he says them again in another situation; again: he remembers them on a later day.
+   * `show`: what stands on the card when everybody says something else ("I am …!")
+   */
+  | { do: 'spell'; id: string; text: string; how: 'new' | 'now' | 'again'; show?: string }
   | { do: 'show'; who: string; from?: 'left' | 'right' | 'top' | 'pop'; motion?: MotionName }
   | { do: 'hide'; who: string }
   /** a speech bubble over an actor; sentences light up word by word */

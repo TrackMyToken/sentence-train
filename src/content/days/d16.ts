@@ -46,7 +46,7 @@ export const d16: Day = {
   cards: [...new Set([by(A, 'like-pizza'), by(A, 'dont-soup'), by(B, 'likes-she-cheese'), by(C, 'can-jump'), ...every(A, 3, 6), ...every(B, 3, 6), ...every(C, 3, 6)])],
   review: [A, B, C],
   world: P.world('bg/camp', THREE),
-  flow: ['memory', 'echo', 'pop', 'judge', 'build', 'talk'],
+  flow: ['memory', 'echo', 'judge', 'build', 'talk'],
   tip: 'Make a camp at home: a blanket over two chairs and a torch. Take turns: "I like… I don’t like… I can… I can’t…" Then talk about the family: "She likes tea!" "He likes cricket!" The quiet, dark place helps him talk more.',
   sticker: 'prop/campfire',
 };

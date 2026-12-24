@@ -11,10 +11,12 @@ export interface Progress {
   muted: boolean;
   /** per sentence id: how often answered right / wrong, for review picking */
   seen: Record<string, { ok: number; miss: number; at: number }>;
+  /** magic words he has learned: how often he remembered them by himself, and when he said them last */
+  magic: Record<string, { n: number; at: number }>;
 }
 
 const KEY = 'sentence-train-v1';
-const blank: Progress = { done: {}, stickers: [], streak: 0, lastDay: '', name: '', muted: false, seen: {} };
+const blank: Progress = { done: {}, stickers: [], streak: 0, lastDay: '', name: '', muted: false, seen: {}, magic: {} };
 
 function load(): Progress {
   try {
@@ -63,6 +65,14 @@ export function recordAnswer(id: string, ok: boolean) {
   update((p) => {
     const s = p.seen[id] || { ok: 0, miss: 0, at: 0 };
     return { ...p, seen: { ...p.seen, [id]: { ok: s.ok + (ok ? 1 : 0), miss: s.miss + (ok ? 0 : 1), at: Date.now() } } };
+  });
+}
+
+/** he said the magic words; `ok` counts only on a later day: did he remember them without help? */
+export function recordMagic(id: string, later: boolean, ok: boolean) {
+  update((p) => {
+    const n = p.magic[id]?.n ?? 0;
+    return { ...p, magic: { ...p.magic, [id]: { n: !later ? n : ok ? n + 1 : Math.max(0, n - 1), at: Date.now() } } };
   });
 }
 

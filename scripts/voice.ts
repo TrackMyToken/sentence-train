@@ -20,6 +20,7 @@ import { practiceLines } from '../src/content/practice.ts';
 import { gameLines } from '../src/content/games.ts';
 import { moreLines } from '../src/content/more.ts';
 import { MOVES, moveLines } from '../src/content/moves.ts';
+import { magicLines } from '../src/content/magic.ts';
 import { EXTRA, titlesOf } from '../src/content/titles.ts';
 import type { Sentence } from '../src/content/types.ts';
 
@@ -114,6 +115,7 @@ function allLines(): [string, Voice][] {
   const add = (t: string) => addV(t, 'hoot');
   Object.values(L).forEach(add);
   [...PRAISE, ...CHEER, ...Object.values(EXTRA)].forEach(add);
+  magicLines().forEach(([t, v]) => addV(t, v));
   for (const d of DAYS) {
     wordsIn(d, add);
     wordsIn(MOVES[d.id], add);

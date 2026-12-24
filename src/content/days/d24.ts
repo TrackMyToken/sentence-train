@@ -44,7 +44,7 @@ export const d24: Day = {
     { q: 'Tell me about today. What did you do?', art: 'leo-do/draw', hint: 'I played with my car!', re: 'What a good day! Tell me more tomorrow!' },
   ],
   world: P.world('bg/lake', ROOMY),
-  flow: ['fish', 'echo', 'pop', 'judge', 'build', 'talk', 'chat'],
+  flow: ['fish', 'echo', 'judge', 'build', 'talk', 'chat'],
   tip: 'Be the talking fish: hold up a toy and say one silly sentence and one right one: "I see two spoons. I see a spoon and a cup." He says which one is right, then he becomes the fish. Making the silly sentence himself is the hard and useful part.',
   sticker: 'paint/fish-blue',
 };

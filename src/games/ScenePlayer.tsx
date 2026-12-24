@@ -1,17 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { say, sayWord, sfx, stop } from '../engine/audio';
-import { recordAnswer } from '../engine/store';
-import { PRAISE } from '../content/lines';
+import { recordAnswer, recordMagic } from '../engine/store';
+import { PRAISE, SPELL } from '../content/lines';
 import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
 import { Eyes, Mouth } from '../ui/faces';
 import { letGo, type EarCtl } from '../engine/mic';
 import { ExtraGame, type GameApi } from './Extra';
-import { EarView, hearChild, type Ear } from './Talk';
+import { EarView, SpellCard, hearChild, type Ear } from './Talk';
 import { Big, Pic, WordCard, Words, pick, shuffle, wait } from '../ui/kit';
 
 interface ActorState extends Actor {
   secs: number; // duration of the current move
+  soft?: boolean; // starts and ends gently (a glide, not a walk)
   enter?: 'left' | 'right' | 'top' | 'pop';
   cheer?: number; // bumps when the child found it
   shake?: number; // bumps on a wrong tap
@@ -24,6 +25,8 @@ interface Bubble {
   lit: number;
   /** build game: how many words are placed so far */
   placed?: number;
+  /** magic words */
+  gold?: boolean;
 }
 
 type Panel =
@@ -31,6 +34,7 @@ type Panel =
   | { k: 'build'; b: Extract<Beat, { do: 'build' }> }
   | { k: 'judge'; b: Extract<Beat, { do: 'judge' }> }
   | { k: 'echo' }
+  | { k: 'spell'; text: string }
   | { k: 'mystery'; box: string }
   | { k: 'sort'; b: Extract<Beat, { do: 'sort' }> }
   | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
@@ -75,6 +79,9 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
   const [clapping, setClapping] = useState(false);
   const [flash, setFlash] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [night, setNight] = useState(false);
+  /** bumps when his words make magic */
+  const [spark, setSpark] = useState(0);
   const snapRef = useRef<() => void>(() => {});
   const stageRef = useRef<HTMLDivElement>(null);
   /** the phone is listening to the child, or playing what he said */
@@ -115,7 +122,7 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
           case 'move': {
             const a = ref.current[b.who];
             const secs = b.secs ?? Math.max(0.6, Math.abs(b.to - a.x) / 22);
-            patch(b.who, { x: b.to, secs, hidden: false });
+            patch(b.who, { x: b.to, secs, soft: false, hidden: false });
             const walking = (async () => {
               if (b.walk) {
                 let k = 0;
@@ -129,7 +136,7 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
           }
           case 'pose':
             if (b.splash) sfx.whoosh();
-            patch(b.who, { art: b.art, ...(b.flip !== undefined ? { flip: b.flip } : {}), ...(b.splash ? { cheer: Date.now() } : {}) });
+            patch(b.who, { art: b.art, ...(b.flip !== undefined ? { flip: b.flip } : {}), ...(b.motion ? { motion: b.motion } : {}), ...(b.splash ? { cheer: Date.now() } : {}) });
             await wait(150);
             break;
           case 'show':
@@ -153,6 +160,59 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
           case 'wait':
             await wait(b.ms);
             break;
+          case 'go': {
+            const secs = b.secs ?? 0.8, to = Object.fromEntries((['x', 'y', 'size'] as const).filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
+            // a long, slow way goes at one speed, so nobody sees it slow down before it is stopped
+            patch(b.who, { ...to, secs, soft: secs < 4, hidden: false });
+            if (!b.together) await wait(secs * 1000);
+            break;
+          }
+          case 'halt': {
+            const stage = stageRef.current?.getBoundingClientRect(), it = stageRef.current?.querySelector(`[data-id="${b.who}"]`)?.getBoundingClientRect();
+            if (stage && it) patch(b.who, { x: ((it.left + it.width / 2 - stage.left) / stage.width) * 100, y: 100 - ((stage.bottom - it.bottom) / stage.height) * 100, secs: 0 });
+            break;
+          }
+          case 'light':
+            setNight(b.to === 'night');
+            await wait(700);
+            break;
+          case 'sound':
+            sfx[b.s]();
+            await wait(120);
+            break;
+          case 'spell': {
+            const leo = async () => {
+              setBubble({ who: K.id, text: b.text, lit: -1, gold: true });
+              await say(b.text, { voice: K.voice });
+              await wait(150);
+              if (live) setBubble(null);
+              return live;
+            };
+            if (!(await speak('hoot', 'hoot', { text: pick(SPELL[b.show ? 'open' : b.how]) }))) return;
+            setBubble(null);
+            if ((b.how === 'new' || b.show) && !(await leo())) return;
+            setPanel({ k: 'spell', text: b.show ?? b.text });
+            let alone = true;
+            for (let turn = 0; turn < 2; turn++) {
+              // remembering takes longer than saying it after somebody
+              const said = await hearChild(b.how === 'new' ? 4500 : 6000, setEar, setLevel, (earRef.current = {}), true);
+              if (!live) return;
+              // no microphone: simply time to say it
+              if (said === 'off') await wait(2800);
+              if (!live) return;
+              setEar(null);
+              if (said !== 'quiet') break;
+              alone = false;
+              // nothing came: Leo shows it, and he tries once more; the magic comes in any case
+              if (!turn && !(await leo())) return;
+            }
+            setPanel(null);
+            if (!b.show) recordMagic(b.id, b.how === 'again', alone);
+            sfx.magic();
+            setSpark(Date.now());
+            await wait(800);
+            break;
+          }
           case 'clap': {
             setClapping(true);
             for (let k = 0; k < b.n && live; k++) { sfx.clap(); await wait(b.gap); }
@@ -688,9 +748,11 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
         {Object.values(actors).map((a) => (
           <ActorView key={a.id} a={a} bounce={clapping} tappable={(panel?.k === 'find' && !isPerson(a)) || (panel?.k === 'mystery' && a.id === panel.box)} onTap={() => tapRef.current(a.id)} />
         ))}
+        <motion.div className="night9" initial={false} animate={{ opacity: night ? 1 : 0 }} transition={{ duration: 1.1 }} />
+        {spark > 0 && <Sparks key={spark} />}
         <AnimatePresence>
           {bubble && (
-            <SpeechBubble key={bubble.who + (bubble.text || bubble.s?.id) + (panel?.k || '')} a={actors[bubble.who]}>
+            <SpeechBubble key={bubble.who + (bubble.text || bubble.s?.id) + (panel?.k || '')} a={actors[bubble.who]} gold={bubble.gold}>
               {bubble.s ? (
                 <span className="bwords">
                   {bubble.s.words.map((w, i) =>
@@ -827,6 +889,7 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
           <div className="sceneline">
             {over ? null : panel?.k === 'find' ? <span className="hint big">👆 Tap it in the picture!</span>
               : panel?.k === 'mystery' ? <span className="hint big">🎁 Tap the box!</span>
+              : panel?.k === 'spell' ? <SpellCard text={panel.text} ear={ear} level={level} />
               : panel?.k === 'echo' && ear ? <EarView ear={ear} level={level} />
               : bubble?.s ? <Words s={bubble.s} lit={bubble.lit} /> : <span className="hint">👀 Watch and listen</span>}
           </div>
@@ -851,10 +914,11 @@ function ActorView({ a, tappable, onTap, bounce }: { a: ActorState; tappable?: b
   return (
     <motion.div
       className={`actor ${tappable ? 'tap' : ''}`}
-      style={{ bottom: `${100 - a.y}%`, width: `${a.size}%`, zIndex: a.z ?? 3 }}
-      initial={{ left: `${a.x}%` }}
-      animate={{ left: `${a.x}%` }}
-      transition={{ left: { duration: a.secs, ease: 'linear' } }}
+      data-id={a.id}
+      style={{ zIndex: a.z ?? 3, ['--w' as string]: a.size }}
+      initial={{ left: `${a.x}%`, bottom: `${100 - a.y}%`, width: `${a.size}%` }}
+      animate={{ left: `${a.x}%`, bottom: `${100 - a.y}%`, width: `${a.size}%` }}
+      transition={{ duration: a.secs, ease: a.soft ? 'easeInOut' : 'linear' }}
       onClick={tappable ? onTap : undefined}
     >
       <motion.div initial={from ? initial : false} animate={{ x: 0, y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 14, opacity: { duration: 0.15 } }}>
@@ -868,7 +932,18 @@ function ActorView({ a, tappable, onTap, bounce }: { a: ActorState; tappable?: b
   );
 }
 
-function SpeechBubble({ a, children }: { a?: ActorState; children: React.ReactNode }) {
+/** stars fly out of Hoot's wand all over the picture */
+function Sparks() {
+  return (
+    <div className="sparks9" aria-hidden>
+      {Array.from({ length: 16 }, (_, i) => (
+        <motion.i key={i} initial={{ left: '6%', top: '-6%', scale: 0.3, opacity: 1 }} animate={{ left: `${8 + ((i * 37) % 86)}%`, top: `${12 + ((i * 53) % 74)}%`, scale: [0.3, 1.5, 0], rotate: 220, opacity: [1, 1, 0] }} transition={{ duration: 0.9 + (i % 4) * 0.12, ease: 'easeOut' }}>{i % 3 ? '✨' : '⭐'}</motion.i>
+      ))}
+    </div>
+  );
+}
+
+function SpeechBubble({ a, gold, children }: { a?: ActorState; gold?: boolean; children: React.ReactNode }) {
   // half the bubble's width, in % of the stage, so it never sticks out at the sides
   const anchor = useRef<HTMLDivElement>(null);
   const [half, setHalf] = useState(25);
@@ -891,7 +966,7 @@ function SpeechBubble({ a, children }: { a?: ActorState; children: React.ReactNo
   return (
     // the anchor does the centring; the inner bubble animates (motion would override a transform here)
     <div ref={anchor} className="banchor" style={{ left: `${left}%`, bottom: `${100 - top}%` }}>
-      <motion.div className="sbubble" initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 18, opacity: { duration: 0.15 } }}>
+      <motion.div className={`sbubble ${gold ? 'gold9' : ''}`} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 18, opacity: { duration: 0.15 } }}>
         {children}
         <i className="tail" style={{ left: `${Math.min(88, Math.max(12, 50 + ((a.x - left) / (2 * half)) * 100))}%` }} />
       </motion.div>

@@ -28,3 +28,10 @@ export const L = {
 
 export const PRAISE = ['Yes!', 'Super!', 'Well done!', 'Brilliant!', 'You got it!', 'Wow!', 'Great job!', 'Amazing!', 'Fantastic!', 'Yes, perfect!'];
 export const CHEER = ['Good try!', 'Almost!', 'Nearly there!'];
+/** Hoot in the magic words scenes: the first time, in a new situation, on a later day, and when everybody says something else */
+export const SPELL = {
+  new: ['Listen! These are the magic words!', 'Magic words! Listen to Leo!'],
+  now: ['What do you say?', 'Now you! Say the magic words!'],
+  again: ['What do you say?', 'Do you remember the magic words?'],
+  open: ['Listen to Leo! Then tell me about you!'],
+};

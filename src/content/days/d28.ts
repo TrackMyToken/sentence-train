@@ -49,7 +49,7 @@ export const d28: Day = {
     { q: 'What do you like: hot days or cold days? Why?', art: 'bg/beach', hint: 'I like hot days! I can swim!', re: 'Oh! Hot days are not for penguins! I melt!' },
   ],
   world: P.world('bg/snow', ROOMY),
-  flow: ['snow', 'echo', 'pop', 'judge', 'build', 'talk', 'chat'],
+  flow: ['snow', 'echo', 'judge', 'build', 'talk', 'chat'],
   tip: 'Today is a review, so let him be the boss. He gives you orders with what he knows: "Give me my cup. That is your chair!" Follow the words exactly, even when they are wrong or silly. When his words really move a grown-up, he wants to say more.',
   sticker: 'prop/snowman',
 };

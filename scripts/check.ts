@@ -1,6 +1,7 @@
 /* Every picture a lesson can show must exist: npm run check */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { DAYS } from '../src/content/course';
+import { MAGIC } from '../src/content/magic';
 import { MOVES } from '../src/content/moves';
 
 const FOLDERS = readdirSync('public/art');
@@ -21,6 +22,7 @@ DAYS.forEach((d) => {
   const h = d.scene?.cast?.host;
   if (h && h.id !== 'mum' && d.chat) ['stand', 'talk', 'cheer', 'wow'].forEach((p) => add(`people/${h.id}-${p}`, `day ${d.n}`));
 });
+walk(MAGIC, 'magic words');
 // keys written in the games themselves
 for (const dir of ['src/games', 'src/content', 'src/screens', 'src/ui'])
   for (const f of readdirSync(dir).filter((n) => /\.tsx?$/.test(n)))

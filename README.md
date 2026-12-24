@@ -1,9 +1,9 @@
 # Sentence Train
 
 A phone-first web app that teaches young children (around 4–6) to build English sentences.
-Hoot the owl leads one short lesson a day, 40 days in all: a recap, an animated story in a new place
-with a new friend, saying it with Leo, a moving game ("Walk like a duck!"), a new kind of game every day,
-and "Your turn". From Day 21 every lesson also has a free chat. The phone listens by itself, so the child
+Hoot the owl leads one short lesson a day, 40 days in all: a few things from earlier days, an animated story
+in a new place with a new friend, saying it with Leo, a moving game ("Walk like a duck!"), a new kind of game
+every day, one new "magic words" sentence, and "Your turn". From Day 21 every lesson also has a free chat. The phone listens by itself, so the child
 talks, hears their own voice, and nobody has to tap.
 
 ## Run
@@ -20,10 +20,23 @@ npm run dev
 - `src/content/lines.ts`: everything Hoot says that is not a course sentence.
 - `src/content/games.ts`, `src/content/more.ts`: the special games of the days; their screens are in `src/games/`.
 - `src/content/moves.ts`: the moving game of every day, and the order of the games in a lesson (`flowOf`).
+- `src/content/magic.ts`: magic words, 40 everyday sentences ("Help me, please!", "Can I play too?"), each with two
+  little situations where the child's voice makes something happen, and one idea for home. A lesson teaches the next
+  one the child does not know yet; older ones come back after longer and longer breaks.
 - `src/content/titles.ts`: the title of every game. Hoot reads it when the child taps him.
 - `src/engine/mic.ts`: hands-free listening (starts by itself, ends when the child is quiet).
 - `src/engine/audio.ts`: plays every line. When the app is not on the screen, the lesson waits and then goes on.
 - `npm run check` lists pictures that a lesson uses but that do not exist.
+
+## Teaching order
+
+- Beginner English first (days 1 to 31: naming, describing, who is doing what, likes, can, where, how many, mine and
+  yours, asking), then yesterday (32 to 34), tomorrow (35), because and stories (37 to 39). Cambridge's tests for
+  children (Starters, Movers, Flyers) put the same things in the same order.
+- Every fourth or fifth day is a review day. Every lesson starts with old sentences the child has to remember.
+- Ready-made sentences (magic words) and moving games from the first day, listening before speaking, no correcting.
+- A lesson takes about ten minutes. It cannot replace people who talk with the child: every lesson ends with one
+  small idea for home.
 
 ## Art
 

@@ -55,9 +55,10 @@ export async function listenBlow(onLevel: (v: number) => void): Promise<(() => v
 /**
  * Hands-free: listens until the child has said something and is quiet again.
  * Resolves null when the microphone is not there, not allowed, or let go before it opened.
- * `think`: how long to wait for the first word; `quiet`: the pause that means "finished"; `max`: the longest talk.
+ * `think`: how long to wait for the first word; `quiet`: the pause that means "finished"; `max`: the longest talk;
+ * `least`: how much voice counts as saying something (one short word is over quickly).
  */
-interface How { think?: number; quiet?: number; max?: number; onLevel?: (v: number) => void }
+interface How { think?: number; quiet?: number; max?: number; least?: number; onLevel?: (v: number) => void }
 export async function listen(how: How = {}, ctl: EarCtl = {}): Promise<Heard | null> {
   for (;;) {
     // the app was closed for a moment: listen anew when he is back
@@ -67,7 +68,7 @@ export async function listen(how: How = {}, ctl: EarCtl = {}): Promise<Heard | n
     how.onLevel?.(0);
   }
 }
-async function once({ think = 5000, quiet: rest = 1100, max = 6000, onLevel }: How, ctl: EarCtl): Promise<Heard | null | 'away'> {
+async function once({ think = 5000, quiet: rest = 1100, max = 6000, least = 200, onLevel }: How, ctl: EarCtl): Promise<Heard | null | 'away'> {
   if (ctl.gone) return null;
   const stream = await openMic();
   if (!stream) return null;
@@ -102,7 +103,7 @@ async function once({ think = 5000, quiet: rest = 1100, max = 6000, onLevel }: H
         shut();
         if (left && !ctl.gone) return res('away');
         // a phone that will not let us measure still has the recording: trust the child
-        const heard = !alive || voice >= 200;
+        const heard = !alive || voice >= least;
         const url = heard && chunks.length ? URL.createObjectURL(new Blob(chunks, { type: r.mimeType })) : null;
         // the phone needs a moment to turn its loudspeaker up again
         setTimeout(() => res({ heard, url }), 220);
@@ -123,7 +124,7 @@ async function once({ think = 5000, quiet: rest = 1100, max = 6000, onLevel }: H
         if (level > Math.max(0.016, floor * 2.5, top * 0.25)) { voice += step; silence = 0; top = Math.max(top, level); } else if (voice) silence += step;
         onLevel?.(Math.min(1, level * 7));
         // said something and then a little silence; or nothing at all; or it gets too long
-        if ((voice >= 200 && silence >= rest) || (voice < 200 && t > think) || t > think + max) end();
+        if ((voice >= least && silence >= rest) || (voice < least && t > think) || t > think + max) end();
       }, 80);
       r.start();
     });

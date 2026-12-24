@@ -27,6 +27,13 @@ const PLACEHOLDER: Record<string, string> = {
   'icon/red': '🔴',
   'icon/blue': '🔵',
   'icon/yellow': '🟡',
+  'icon/heart': '❤️',
+  'icon/sun': '☀️',
+  'icon/zzz': '💤',
+  'icon/note': '🎵',
+  'icon/drops': '💦',
+  'icon/rain': '🌧️',
+  'icon/toilet': '🚽',
 };
 const personal: Record<string, string> = {}; // art keys replaced on this device (child's own character pictures)
 /** pictures a grown-up may replace on the device with their own child's cartoon */
@@ -188,9 +195,10 @@ export function Owl({ mood = 'talk', talking, onClick }: { mood?: Mood; talking?
   );
 }
 
-export function OwlSays({ text, mood, talking, onOwl }: { text: string; mood?: Mood; talking?: boolean; onOwl?: () => void }) {
+export function OwlSays({ text, mood, talking, wizard, onOwl }: { text: string; mood?: Mood; talking?: boolean; /** magic words: Hoot wears his hat */ wizard?: boolean; onOwl?: () => void }) {
   return (
     <div className="owlsays">
+      {wizard && <motion.i className="hat9" initial={{ y: -40, rotate: -40, opacity: 0 }} animate={{ y: 0, rotate: -8, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 12 }}>🎩</motion.i>}
       <Owl mood={mood} talking={talking} onClick={onOwl} />
       <motion.div className="bubble" key={text} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
         {text}

@@ -37,7 +37,7 @@ const TITLE: Partial<Record<Episode, string>> = {
   chat: 'Chat time!',
   pop: 'Pop the balloon!',
 };
-export const EXTRA = { friend: 'A friend is here!', visit: 'Let’s talk!', again: 'Let’s practise these again!' };
+export const EXTRA = { friend: 'A friend is here!', visit: 'Let’s talk!', again: 'Let’s practise these again!', magic: 'Magic words!', remember: 'Do you remember this?' };
 
 export function titleOf(e: Episode, day: Day): string {
   if (e === 'move') return MOVES[day.id].name;

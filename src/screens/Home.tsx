@@ -4,14 +4,18 @@ import { say } from '../engine/audio';
 import { useProgress } from '../engine/store';
 import { DAYS, PLAN, UNITS } from '../content/course';
 import { L } from '../content/lines';
+import { MAGIC } from '../content/magic';
 import { Big, Owl, Pic } from '../ui/kit';
 
-export function Home({ onPlay, onVisit, onStickers, onGrownups }: { onPlay: (dayId: string) => void; onVisit: (dayId: string) => void; onStickers: () => void; onGrownups: () => void }) {
+export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onPlay: (dayId: string) => void; onVisit: (dayId: string) => void; onMagic: (id: string) => void; onStickers: () => void; onGrownups: () => void }) {
   const p = useProgress();
   const next = DAYS.find((d) => !p.done[d.id]) || DAYS[DAYS.length - 1];
   const doneCount = Object.keys(p.done).length;
   // friends he has met can be visited again for a little talk, newest first
   const friends = DAYS.filter((d) => d.chat && d.world && d.scene?.cast?.host.id !== 'mum' && p.done[d.id]).reverse();
+
+  // the magic words he has learned, newest first
+  const magic = MAGIC.filter((m) => p.magic[m.id]).reverse();
 
   useEffect(() => {
     if (p.lastDay) say(L.welcomeBack);
@@ -45,6 +49,15 @@ export function Home({ onPlay, onVisit, onStickers, onGrownups }: { onPlay: (day
                 <Pic k={`people/${d.scene!.cast!.host.id}-stand`} />
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+      {magic.length > 0 && (
+        <section className="friends whole9">
+          <b>🪄 My magic words</b>
+          <div>
+            {magic.map((m) => <button key={m.id} aria-label={m.say} onClick={() => onMagic(m.id)}><Pic k={m.pic} /></button>)}
           </div>
         </section>
       )}

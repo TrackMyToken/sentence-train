@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { busy, say, sayName, stop } from '../engine/audio';
 import { stayAwake } from '../engine/mirror';
 import { getProgress, markPlayedToday, update, useProgress } from '../engine/store';
+import { dueMagic, magicById, nextMagic, spellStory, type Magic } from '../content/magic';
 import { DAYS } from '../content/course';
 import { L, PRAISE } from '../content/lines';
 import type { Card, Day, Episode, SceneStory } from '../content/types';
@@ -27,29 +28,49 @@ type Step =
   | { k: 'train'; card: Card }
   | { k: 'silly'; card: Card; shown: Card['s'] }
   | { k: 'talk'; cards: Card[] }
-  | { k: 'scene'; story: SceneStory; label: string; caption: string; extra?: boolean }
+  | { k: 'scene'; story: SceneStory; label: string; caption: string; extra?: boolean; /** magic words he learns in this step */ magic?: Magic }
   | { k: 'reward' };
 
 const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => x.s.id !== c.s.id && x.group === c.group)).slice(0, n);
 
-/** today's lesson: a fixed teaching arc with games drawn fresh each time */
-function plan(day: Day): Step[] {
-  const cards = draw(day.cards);
-  const steps: Step[] = [{ k: 'intro' }];
-  // recap: earlier days' sentences he missed most, then random ones
-  // (review days repeat earlier cards: keep each once)
+/** a little magic words scene; `new` and `now` teach them, `again` asks him to remember them */
+const magicStep = (m: Magic, which: 'a' | 'b', how: 'new' | 'now' | 'again'): Step => ({ k: 'scene', label: how === 'again' ? 'recall' : 'magic', caption: EXTRA.magic, story: spellStory(m, which, how), magic: how === 'again' ? undefined : m });
+
+/**
+ * What he learned before comes back at the start, and he has to find it in his own head: that is what makes it stay.
+ * One picture to find, one thing to say, and the magic words whose turn it is.
+ */
+function warmUp(day: Day, magic: Magic[]): Step[] {
+  const steps: Step[] = [];
+  // review days repeat earlier cards: keep each once
   const earlier = [...new Map(DAYS.filter((d) => d.n < day.n).flatMap((d) => d.cards).map((c) => [c.id, c])).values()];
   if (earlier.length) {
+    // the sentences he missed come first, then the ones he has not met for the longest time
     const seen = getProgress().seen;
-    const ranked = shuffle(earlier).sort((a, b) => (seen[b.id]?.miss || 0) - (seen[a.id]?.miss || 0));
-    ranked.slice(0, 3).forEach((c) => steps.push({ k: 'recap', card: c, others: others(earlier, c, 2) }));
+    const need = (c: Card) => { const s = seen[c.id]; return s ? s.miss * 2 - s.ok + Math.min(10, (Date.now() - s.at) / 864e5) : 5; };
+    const c = shuffle(earlier).sort((a, b) => need(b) - need(a))[0];
+    steps.push({ k: 'recap', card: c, others: others(earlier, c, 2) });
   }
-  // a friend from an earlier day drops in with one of their questions: talking comes back every day
+  const [one, two] = magic;
+  if (one) steps.push(magicStep(one, pick(['a', 'b']), 'again'));
+  // from Day 22 a friend from an earlier day drops in with one of their questions; before that he says one of yesterday's sentences
   const friends = friendTurns(DAYS.filter((d) => d.n < day.n && d.n >= day.n - 8));
+  const before = DAYS.find((d) => d.n === day.n - 1);
   if (friends.length) {
     const f = pick(friends);
     steps.push({ k: 'scene', label: 'friend', caption: EXTRA.friend, story: chatEpisode({ ...f.day, chat: [f.turn] }, f.day.world!) });
-  }
+  } else if (before?.world) steps.push({ k: 'scene', label: 'remember', caption: EXTRA.remember, story: talkEpisode(before, before.world, 1) });
+  if (two) steps.push(magicStep(two, pick(['a', 'b']), 'again'));
+  return steps;
+}
+
+/** today's lesson: a fixed teaching arc with games drawn fresh each time */
+function plan(day: Day): Step[] {
+  const cards = draw(day.cards);
+  const known = getProgress().magic, due = dueMagic(known), fresh = nextMagic(known);
+  // the next magic words he does not know yet; when he knows them all, one more old one
+  const magic: Step[] = fresh ? [magicStep(fresh, 'a', 'new'), magicStep(fresh, 'b', 'now')] : due[2] ? [magicStep(due[2], pick(['a', 'b']), 'again')] : [];
+  const steps: Step[] = [{ k: 'intro' }, ...warmUp(day, due.slice(0, 2))];
   if (day.world) {
     // the whole lesson happens in the day's place, with Leo and Mum
     const w = day.world;
@@ -90,7 +111,11 @@ function plan(day: Day): Step[] {
       chat: () => sc(chatEpisode(day, w), 'chat'),
       pop: () => sc(popEpisode(day, w), 'pop'),
     };
-    steps.push({ k: 'story' }, ...flowOf(day).map((e) => (isMore(e) ? sc(moreEpisode(e, day, w), e) : make[e]!())), { k: 'reward' });
+    const games = flowOf(day).map((e) => (isMore(e) ? sc(moreEpisode(e, day, w), e) : make[e]!()));
+    // the magic words come right before he talks by himself (and before the big party)
+    const talk = games.findIndex((s) => s.k === 'scene' && ['talk', 'chat', 'party'].includes(s.label));
+    games.splice(talk < 0 ? games.length : talk, 0, ...magic);
+    steps.push({ k: 'story' }, ...games, { k: 'reward' });
     return steps;
   }
   steps.push({ k: 'story' }, { k: 'echo', cards: cards.slice(0, 3) }, { k: 'chant' });
@@ -109,11 +134,18 @@ function plan(day: Day): Step[] {
   return steps;
 }
 
-/** `visit`: only a talk with this day's friend, played again whenever he likes */
-export function SessionScreen({ day, only, visit, onExit }: { day: Day; only?: string; visit?: boolean; onExit: () => void }) {
+/**
+ * `visit`: only a talk with this day's friend; `spell`: only the magic words he tapped; both as often as he likes.
+ * (for testing, "help:ab" plays both situations as on the first day, "help:a" only the first one)
+ */
+export function SessionScreen({ day, only, visit, spell, onExit }: { day: Day; only?: string; visit?: boolean; spell?: string; onExit: () => void }) {
   const progress = useProgress();
   const [steps, setSteps] = useState((): Step[] => {
     if (visit) return [{ k: 'scene', story: chatEpisode(day, day.world!), label: 'chat', caption: EXTRA.visit }];
+    if (spell) {
+      const [id, which] = spell.split(':'), m = magicById(id)!;
+      return which ? [...which].map((w) => magicStep(m, w as 'a' | 'b', w === 'a' ? 'new' : 'now')) : [magicStep(m, pick(['a', 'b']), 'again')];
+    }
     const all = plan(day);
     return only ? all.filter((s) => s.k === only || s.k === 'reward' || (s.k === 'scene' && s.label === only)) : all;
   });
@@ -150,7 +182,7 @@ export function SessionScreen({ day, only, visit, onExit }: { day: Day; only?: s
     stop();
     if (r?.missed.length) missed.current.push(...r.missed);
     const n = at;
-    if (visit) { onExit(); return; }
+    if ((visit || spell) && n + 1 === steps.length) { onExit(); return; }
     // before "Your turn", replay the sentences he found hard (once per lesson)
     const nx = steps[n + 1];
     const isTalk = nx && (nx.k === 'talk' || (nx.k === 'scene' && nx.label === 'talk'));
@@ -162,7 +194,7 @@ export function SessionScreen({ day, only, visit, onExit }: { day: Day; only?: s
       if (hard.length) setSteps((ss) => [...ss.slice(0, n + 1), again, ...ss.slice(n + 1)]);
     }
     setAt(n + 1);
-  }, [at, steps, day, visit, onExit]);
+  }, [at, steps, day, visit, spell, onExit]);
 
   const api: SessionApi = useMemo(() => ({ day, talk, show, praise, done }), [day, talk, show, praise, done]);
 
@@ -190,7 +222,7 @@ export function SessionScreen({ day, only, visit, onExit }: { day: Day; only?: s
       case 'silly': body = <Silly card={step.card} shown={step.shown} />; break;
       case 'talk': body = <Talk cards={step.cards} name={progress.name} />; break;
       case 'scene': body = <SceneStep key={at} story={step.story} caption={step.caption} />; break;
-      case 'reward': body = <Reward day={day} onFinish={finish} />; break;
+      case 'reward': body = <Reward day={day} magic={steps.flatMap((s) => (s.k === 'scene' && s.magic ? [s.magic] : []))[0]} onFinish={finish} />; break;
     }
   }
 
@@ -199,9 +231,9 @@ export function SessionScreen({ day, only, visit, onExit }: { day: Day; only?: s
       <header className="bar">
         <button className="round" aria-label="Back to the map" onClick={() => { stop(); onExit(); }}>✕</button>
         <div className="progress"><motion.i initial={false} animate={{ width: `${(at / steps.length) * 100}%` }} /></div>
-        <span className="daytag">{visit ? '💬' : `Day ${day.n}`}</span>
+        <span className="daytag">{visit ? '💬' : spell ? '🪄' : `Day ${day.n}`}</span>
       </header>
-      <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} onOwl={() => { if (bubble.text && !busy()) talk(bubble.text, bubble.mood); }} />
+      <OwlSays text={bubble.text || ' '} mood={bubble.mood} talking={talking} wizard={step?.k === 'scene' && step.caption === EXTRA.magic} onOwl={() => { if (bubble.text && !busy()) talk(bubble.text, bubble.mood); }} />
       <AnimatePresence mode="wait">
         <motion.main key={at} className="body" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }} transition={{ duration: 0.25 }}>
           {/* inside the moving part: a step that is just leaving keeps its own `done`, so it cannot end the next one */}
@@ -224,7 +256,7 @@ function SceneStep({ story, caption }: { story: SceneStory; caption: string }) {
   );
 }
 
-function Reward({ day, onFinish }: { day: Day; onFinish: () => void }) {
+function Reward({ day, magic, onFinish }: { day: Day; magic?: Magic; onFinish: () => void }) {
   const { talk } = useSessionApi();
   useEffect(() => { talk(L.reward, 'wow'); }, [talk]);
   return (
@@ -234,6 +266,12 @@ function Reward({ day, onFinish }: { day: Day; onFinish: () => void }) {
         <Pic k={day.sticker} />
       </motion.div>
       <h2>Day {day.n} done!</h2>
+      {magic && (
+        <section className="home9">
+          <button onClick={() => { if (!busy()) say(magic.say, { voice: 'kid' }); }}>🪄 {magic.say}</button>
+          <p><b>At home today:</b> {magic.home}</p>
+        </section>
+      )}
       <div className="actions"><Big onClick={onFinish}>To my map 🗺️</Big></div>
     </div>
   );

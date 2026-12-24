@@ -12,17 +12,19 @@ export type Ear = /** the phone listens */ 'listen' | /** he hears himself */ 'y
 /** heard: he said something; quiet: nothing came; off: there is no microphone; skip: somebody went on */
 export type Said = 'heard' | 'quiet' | 'off' | 'skip';
 
-export async function hearChild(think: number, show: (e: Ear) => void, level: (v: number) => void, ctl: EarCtl): Promise<Said> {
+/** `magic`: one or two words, and something happens at once, so he does not hear himself first */
+export async function hearChild(think: number, show: (e: Ear) => void, level: (v: number) => void, ctl: EarCtl, magic = false): Promise<Said> {
   sfx.ding();
   if (deaf()) { show('say'); return 'off'; }
   show('listen');
   await wait(320);
-  const h = await listen({ think, onLevel: level }, ctl);
+  const h = await listen({ think, onLevel: level, ...(magic ? { quiet: 700, least: 130 } : {}) }, ctl);
   if (ctl.gone) return 'skip';
   level(0);
   if (!h) { show('say'); return 'off'; }
   if (!h.heard) return 'quiet';
-  if (h.url) { show('you'); await playVoice(h.url); URL.revokeObjectURL(h.url); }
+  if (h.url && !magic) { show('you'); await playVoice(h.url); }
+  if (h.url) URL.revokeObjectURL(h.url);
   return 'heard';
 }
 
@@ -33,6 +35,19 @@ export function EarView({ ear, level }: { ear: Ear; level: number }) {
     <div className={`ear9 ${you ? 'you' : ''}`}>
       <motion.span key={String(self)} animate={{ scale: self ? [1, 1.15] : 1 + level * 0.55 }} transition={self ? { duration: 0.3, repeat: Infinity, repeatType: 'mirror' } : { duration: 0.09 }}>{you ? '🔊' : self ? '🗣️' : '👂'}</motion.span>
       <b>{you ? <>That<br />is you!</> : <>Now you!<br />Say it!</>}</b>
+    </div>
+  );
+}
+
+/** the card with the magic words; the wand moves with his voice */
+export function SpellCard({ text, ear, level }: { text: string; ear: Ear; level: number }) {
+  return (
+    <div className="spells9">
+      <div className="spell9">
+        <motion.span animate={{ rotate: ear === 'listen' ? -10 + level * 60 : -10, scale: 1 + level * 0.5 }} transition={{ duration: 0.12 }}>🪄</motion.span>
+        <b>{text}</b>
+      </div>
+      {ear && <EarView ear={ear} level={level} />}
     </div>
   );
 }
