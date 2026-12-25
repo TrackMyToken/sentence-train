@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { say, sayWord, sfx, stop } from '../engine/audio';
+import { busy, say, sayWord, sfx, stop } from '../engine/audio';
 import { clock } from '../engine/hold';
 import { recordAnswer, recordMagic } from '../engine/store';
 import { PRAISE, SPELL } from '../content/lines';
@@ -8,7 +8,7 @@ import type { Actor, Beat, Cast, SceneStory, Sentence } from '../content/types';
 import { Eyes, Mouth } from '../ui/faces';
 import { letGo, type EarCtl } from '../engine/mic';
 import { ExtraGame, type GameApi } from './Extra';
-import { EarView, SpellCard, hearChild, type Ear } from './Talk';
+import { EarView, SpellPanel, hearChild, type Deed, type Ear } from './Talk';
 import { Big, Pic, WordCard, Words, pick, shuffle, wait } from '../ui/kit';
 
 interface ActorState extends Actor {
@@ -35,7 +35,6 @@ type Panel =
   | { k: 'build'; b: Extract<Beat, { do: 'build' }> }
   | { k: 'judge'; b: Extract<Beat, { do: 'judge' }> }
   | { k: 'echo' }
-  | { k: 'spell'; text: string }
   | { k: 'mystery'; box: string }
   | { k: 'sort'; b: Extract<Beat, { do: 'sort' }> }
   | { k: 'snap'; b: Extract<Beat, { do: 'snap' }> }
@@ -89,6 +88,12 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
   const [ear, setEar] = useState<Ear>(null);
   const [level, setLevel] = useState(0);
   const earRef = useRef<EarCtl>({});
+  /** magic words: where the scene is, and what stands on the card (nothing: there is no card) */
+  const [deed, setDeed] = useState<Deed>('watch');
+  const words = story.spell && !story.spell.first ? story.spell.text : '';
+  const [card, setCard] = useState(words);
+  /** what the card says when he taps it ("I am …!" is said by Leo with his own name) */
+  const cardSays = useRef(story.spell?.text ?? '');
   const resolver = useRef<(v?: unknown) => void>(() => {});
   const [face, setFace] = useState<{ eyes?: string; mouth?: string; done?: boolean }>({});
   const faceRef = useRef<(part: 'eyes' | 'mouth', feeling: string) => void>(() => {});
@@ -102,6 +107,9 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
 
   const patch = (id: string, p: Partial<ActorState>) => setActors((as) => (as[id] ? { ...as, [id]: { ...as[id], ...p } } : as));
   const until = () => new Promise((res) => { resolver.current = res; });
+
+  /** a tap on the card with the magic words says them; when the phone is listening already, it listens once more afterwards */
+  const hearCard = () => { if (ear === 'listen') letGo(earRef.current); else if (!busy()) say(cardSays.current, { voice: K.voice }); };
 
   useEffect(() => {
     let live = true;
@@ -117,6 +125,8 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
       return live;
     };
     (async () => {
+      // he tapped these words on the start page: first of all he hears them
+      if (story.spell?.aloud) { await wait(500); if (!live) return; await say(story.spell.text, { voice: K.voice }); await wait(400); }
       for (const b of story.beats) {
         if (!live) return;
         switch (b.do) {
@@ -181,20 +191,29 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
             sfx[b.s]();
             await wait(120);
             break;
+          case 'watch':
+            setDeed('watch');
+            await wait(500);
+            break;
           case 'spell': {
             const leo = async () => {
+              setCard(b.show ?? b.text);
               setBubble({ who: K.id, text: b.text, lit: -1, gold: true });
               await say(b.text, { voice: K.voice });
               await wait(150);
               if (live) setBubble(null);
               return live;
             };
-            if (!(await speak('hoot', 'hoot', { text: pick(SPELL[b.show ? 'open' : b.how]) }))) return;
+            setDeed('hear');
+            cardSays.current = b.text;
+            // Hoot says why it is time for them: "When you need help, say:"
+            if (!(await speak('hoot', 'hoot', { text: b.ask }))) return;
+            if ((b.how === 'new' || b.show) && !((await leo()) && (await speak('hoot', 'hoot', { text: SPELL.you })))) return;
             setBubble(null);
-            if ((b.how === 'new' || b.show) && !(await leo())) return;
-            setPanel({ k: 'spell', text: b.show ?? b.text });
+            setCard(b.show ?? b.text);
+            setDeed('say');
             let alone = true;
-            for (let turn = 0; turn < 2; turn++) {
+            for (let quiet = 0; ;) {
               // remembering takes longer than saying it after somebody
               const said = await hearChild(b.how === 'new' ? 4500 : 6000, setEar, setLevel, (earRef.current = {}), true);
               if (!live) return;
@@ -202,16 +221,21 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
               if (said === 'off') await wait(2800);
               if (!live) return;
               setEar(null);
-              if (said !== 'quiet') break;
+              // `skip`: he tapped the card, because he wants to hear the words once more
+              if ((said !== 'quiet' && said !== 'skip') || (said === 'quiet' && quiet++)) break;
               alone = false;
               // nothing came: Leo shows it, and he tries once more; the magic comes in any case
-              if (!turn && !(await leo())) return;
+              if (!(await leo())) return;
             }
-            setPanel(null);
             if (!b.show) recordMagic(b.id, b.how === 'again', alone);
+            // his words fly up into the picture, and something happens
+            setDeed('magic');
+            setCard('');
             sfx.magic();
+            await wait(260);
+            if (!live) return;
             setSpark(Date.now());
-            await wait(800);
+            await wait(750);
             break;
           }
           case 'clap': {
@@ -273,8 +297,17 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
           }
 
           case 'build': {
+            // first he hears what Leo wants to say; then the words fall out of the bubble, and he puts them back
+            patch(K.id, { art: K.point });
+            if (!(await speak(b.who, b.voice, { s: b.s }))) return;
+            await wait(500);
+            if (!live) return;
+            sfx.whoosh();
+            patch(K.id, { art: K.stand });
             setBubble({ who: b.who, s: b.s, lit: -1, placed: 0 });
             setPanel({ k: 'build', b });
+            patch(H.id, { art: H.talk });
+            say(b.ask, { voice: H.voice }).then(() => { if (live) patch(H.id, { art: H.stand }); });
             const missed = (await until()) as boolean;
             setPanel(null);
             patch(K.id, { art: K.point });
@@ -565,7 +598,7 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
 
           case 'game': {
             let lineNo = 0, lineWho = '';
-            const line = async (who: string, voice: string, l: Sentence | string, pose: string, rest: string) => {
+            const line = async (who: string, voice: string, l: Sentence | string, pose: string, rest: string, stay = false) => {
               if (!live) return;
               const my = ++lineNo;
               lineWho = who;
@@ -574,11 +607,12 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
               // another line may already be in the bubble, perhaps by the same friend
               if (my !== lineNo) { if (who !== lineWho) patch(who, { art: rest }); return; }
               patch(who, { art: rest });
-              setBubble(null);
+              if (!stay) setBubble(null);
             };
             setPanel({ k: 'game', b, api: {
               stage: stageRef.current!,
-              host: (l) => line(H.id, H.voice, l, H.talk, H.stand),
+              host: (l, how) => line(H.id, H.voice, l, how?.pose === 'cheer' ? H.talk.replace('talk', 'cheer') : H.talk, H.stand, how?.stay),
+              keep: (t) => { if (live) setBubble({ who: H.id, text: t, lit: -1 }); },
               kid: (l, jump) => line(K.id, K.voice, l, jump ? K.jump : K.point, K.stand),
               record: (card, ok) => { recordAnswer(card, ok); if (!ok) onMiss?.(card); },
               done: () => resolver.current(),
@@ -753,7 +787,7 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
         {spark > 0 && <Sparks key={spark} />}
         <AnimatePresence>
           {bubble && (
-            <SpeechBubble key={bubble.who + (bubble.text || bubble.s?.id) + (panel?.k || '')} a={actors[bubble.who]} gold={bubble.gold}>
+            <SpeechBubble key={bubble.who + (bubble.text || bubble.s?.id) + (panel?.k || '')} a={actors[bubble.who]} all={Object.values(actors)} gold={bubble.gold}>
               {bubble.s ? (
                 <span className="bwords">
                   {bubble.s.words.map((w, i) =>
@@ -888,15 +922,15 @@ export function ScenePlayer({ story, onDone, onMiss, onOver, onAgain }: {
       ) : (
         <>
           <div className="sceneline">
-            {over ? null : panel?.k === 'find' ? <span className="hint big">👆 Tap it in the picture!</span>
+            {over ? null : story.spell ? <SpellPanel deed={deed} card={card} when={card === story.spell.text ? story.spell.when : undefined} ear={ear} level={level} onCard={hearCard} />
+              : panel?.k === 'find' ? <span className="hint big">👆 Tap it in the picture!</span>
               : panel?.k === 'mystery' ? <span className="hint big">🎁 Tap the box!</span>
-              : panel?.k === 'spell' ? <SpellCard text={panel.text} ear={ear} level={level} />
               : panel?.k === 'echo' && ear ? <EarView ear={ear} level={level} />
               : bubble?.s ? <Words s={bubble.s} lit={bubble.lit} /> : <span className="hint">👀 Watch and listen</span>}
           </div>
           {over && (
             <motion.div className="actions" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-              <Big kind="soft" onClick={() => { stop(); onAgain?.(); setOver(false); setBubble(null); setPanel(null); setActors(init()); setRun((r) => r + 1); }}>↺ Watch again</Big>
+              <Big kind="soft" onClick={() => { stop(); onAgain?.(); setOver(false); setBubble(null); setPanel(null); setDeed('watch'); setCard(words); setActors(init()); setRun((r) => r + 1); }}>↺ Watch again</Big>
               <Big onClick={() => { stop(); onDone(); }}>Next ▶</Big>
             </motion.div>
           )}
@@ -933,25 +967,52 @@ function ActorView({ a, tappable, onTap, bounce }: { a: ActorState; tappable?: b
   );
 }
 
-/** stars fly out of Hoot's wand all over the picture */
+/** his words come up into the picture: stars fly from there to everywhere */
 function Sparks() {
   return (
     <div className="sparks9" aria-hidden>
       {Array.from({ length: 16 }, (_, i) => (
-        <motion.i key={i} initial={{ left: '6%', top: '-6%', scale: 0.3, opacity: 1 }} animate={{ left: `${8 + ((i * 37) % 86)}%`, top: `${12 + ((i * 53) % 74)}%`, scale: [0.3, 1.5, 0], rotate: 220, opacity: [1, 1, 0] }} transition={{ duration: 0.9 + (i % 4) * 0.12, ease: 'easeOut' }}>{i % 3 ? '✨' : '⭐'}</motion.i>
+        <motion.i key={i} initial={{ left: '46%', top: '88%', scale: 0.3, opacity: 1 }} animate={{ left: `${8 + ((i * 37) % 86)}%`, top: `${12 + ((i * 53) % 74)}%`, scale: [0.3, 1.5, 0], rotate: 220, opacity: [1, 1, 0] }} transition={{ duration: 0.9 + (i % 4) * 0.12, ease: 'easeOut' }}>{i % 3 ? '✨' : '⭐'}</motion.i>
       ))}
     </div>
   );
 }
 
-function SpeechBubble({ a, gold, children }: { a?: ActorState; gold?: boolean; children: React.ReactNode }) {
-  // half the bubble's width, in % of the stage, so it never sticks out at the sides
+/** stage is 16:10, so an actor's height in % of stage height is about size * 1.6 */
+const topOf = (a: ActorState) => a.y - a.size * 1.6;
+/** a crown, a hat, a snail: does `h` sit on the head of `a`? */
+const wears = (a: ActorState, h: ActorState) => h.id !== a.id && !h.hidden && h.size < a.size && Math.abs(h.x - a.x) < 7 && h.y > topOf(a) - 3 && h.y < topOf(a) + a.size * 0.9 && topOf(h) < topOf(a) - 2;
+
+/** somebody with a face */
+const ALIVE = /^(people|kids|act|do|leo-\w+)\/|^sticker\/(elephant|dog|cat|lion|cow|duck|bird|frog|mouse|giraffe|zebra|bunny|bear|monkey|snail|chick|hippo|rabbit|penguin|spider|pig|horse|sheep|tiger|teddy|robot|doll|snowman)$/;
+/** a piece of the picture, and how much it matters that he sees it */
+interface Box { l: number; r: number; t: number; b: number; w: number }
+const over = (a: Box, b: Omit<Box, 'w'>) => (Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))) / ((a.r - a.l) * (a.b - a.t));
+/** what a bubble should not cover: the faces of the others, whatever sits on a head, and the things they talk about */
+function inTheWay(all: ActorState[], who: string): Box[] {
+  const here = all.filter((o) => !o.hidden && o.x > -2 && o.x < 102), alive = here.filter((o) => ALIVE.test(o.art) || o.id === who);
+  return here.flatMap((o) => {
+    if (o.id === who) return [];
+    const box = (wide: number, high: number, w: number): Box => ({ l: o.x - o.size * wide, r: o.x + o.size * wide, t: topOf(o), b: topOf(o) + o.size * 1.6 * high, w });
+    if (alive.some((x) => wears(x, o))) return box(0.42, 0.95, 1);
+    return alive.includes(o) ? box(0.3, 0.47, 1) : box(0.4, 0.9, 0.6);
+  });
+}
+
+function SpeechBubble({ a, all, gold, children }: { a?: ActorState; all: ActorState[]; gold?: boolean; children: React.ReactNode }) {
+  // half the bubble's width and its height, in % of the stage, so it never sticks out and never covers a face
   const anchor = useRef<HTMLDivElement>(null);
-  const [half, setHalf] = useState(25);
+  const [{ half, high, px }, setSize] = useState({ half: 25, high: 14, px: 2.2 });
+  // somebody flies high up: a broad bubble needs less room above him
+  const [broad, setBroad] = useState(false), room = a ? topOf(a) - 4 : 100;
   useLayoutEffect(() => {
     const el = anchor.current, stage = el?.parentElement;
-    if (el && stage?.clientWidth) setHalf(Math.round((el.offsetWidth / stage.clientWidth) * 50));
-  }, [children]);
+    if (!el || !stage?.clientWidth) return;
+    const h = Math.round((el.offsetHeight / stage.clientHeight) * 100);
+    if (h > room - 1) setBroad(true); // and then it is measured once more
+    setSize({ half: Math.round((el.offsetWidth / stage.clientWidth) * 50), high: h, px: stage.clientHeight / 100 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [children, broad]);
   if (!a) {
     return (
       <div className="banchor" style={{ left: '50%', top: '4%' }}>
@@ -961,15 +1022,19 @@ function SpeechBubble({ a, gold, children }: { a?: ActorState; gold?: boolean; c
       </div>
     );
   }
-  // stage is 16:10, so an actor's height in % of stage height is about size * 1.6
-  const top = Math.max(3, 100 - (100 - a.y) - a.size * 1.6 - 4);
   const left = Math.min(98 - half, Math.max(2 + half, a.x));
+  // right above the head; when a face, a hat or a thing is in the way, above that; not too far away, and always inside the picture
+  const things = inTheWay(all, a.id), head = Math.max(3, topOf(a) - 4);
+  const cost = (t: number) => things.reduce((n, o) => n + o.w * over(o, { l: left - half, r: left + half, t: t - high, b: t }), (head - t) * 0.006);
+  const best = [head, ...things.map((o) => Math.max(o.t - 2, high + 2)).filter((t) => t < head)].reduce((b, t) => (cost(t) < cost(b) - 0.04 ? t : b));
+  const top = Math.max(high + 1.5, best);
+  const far = head - top;
   return (
     // the anchor does the centring; the inner bubble animates (motion would override a transform here)
-    <div ref={anchor} className="banchor" style={{ left: `${left}%`, bottom: `${100 - top}%` }}>
+    <div ref={anchor} className="banchor" style={{ left: `${left}%`, bottom: `${100 - top}%`, ...(broad && { maxWidth: '90%' }) }}>
       <motion.div className={`sbubble ${gold ? 'gold9' : ''}`} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 18, opacity: { duration: 0.15 } }}>
         {children}
-        <i className="tail" style={{ left: `${Math.min(88, Math.max(12, 50 + ((a.x - left) / (2 * half)) * 100))}%` }} />
+        <i className="tail" style={{ left: `${Math.min(88, Math.max(12, 50 + ((a.x - left) / (2 * half)) * 100))}%`, ...(far > 2 && { borderTopWidth: 9 + far * px * 0.8, bottom: -(9 + far * px * 0.8) }) }} />
       </motion.div>
     </div>
   );
@@ -988,10 +1053,20 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
   const [hint, setHint] = useState(-1);
   const [shake, setShake] = useState(-1);
   const misses = useRef(0);
+  const [taps, setTaps] = useState(0);
   const same = (a: number, c: number) => s.words[a].t.toLowerCase() === s.words[c].t.toLowerCase();
+  const next = () => pool.find((p) => !used.includes(p) && same(p, placed)) ?? -1;
+  // he does not know how to go on: the next word shows itself
+  useEffect(() => {
+    let on = true;
+    wait(taps ? 5000 : 9000).then(() => { if (on && placed < s.words.length) setHint(next()); });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taps]);
 
   const tap = async (idx: number) => {
     if (used.includes(idx) || placed >= s.words.length) return;
+    setTaps((t) => t + 1);
     if (same(idx, placed)) {
       sfx.pop(); sayWord(s.words[idx].t);
       setUsed((u) => [...u, idx]); setHint(-1);
@@ -1000,17 +1075,18 @@ function BuildPanel({ b, onPlaced, onDone }: { b: Extract<Beat, { do: 'build' }>
     } else {
       misses.current++; sfx.oops(); setShake(idx); setTimeout(() => setShake(-1), 450);
       await sayWord(s.words[idx].t);
-      const right = pool.find((p) => !used.includes(p) && same(p, placed));
-      if (right !== undefined) setHint(right);
+      if (next() >= 0) setHint(next());
     }
   };
   return (
     <div className="ask">
       <div className="askq">🧩 Help Leo say it!</div>
       <div className="pool">
-        {pool.map((idx) => (
-          <motion.div key={idx} animate={shake === idx ? { x: [0, -10, 10, -6, 0] } : hint === idx ? { scale: [1, 1.12, 1] } : {}} transition={hint === idx ? { repeat: Infinity, duration: 0.8 } : {}}>
+        {pool.map((idx, k) => (
+          <motion.div key={idx} initial={{ y: -230, rotate: k % 2 ? 50 : -50, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 130, damping: 13, delay: k * 0.09 }}>
+          <motion.div animate={shake === idx ? { x: [0, -10, 10, -6, 0] } : hint === idx ? { scale: [1, 1.12, 1] } : {}} transition={hint === idx ? { repeat: Infinity, duration: 0.8 } : {}}>
             <WordCard w={s.words[idx]} hidden={used.includes(idx)} onClick={() => tap(idx)} />
+          </motion.div>
           </motion.div>
         ))}
       </div>

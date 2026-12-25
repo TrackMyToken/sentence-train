@@ -1,12 +1,32 @@
 import { motion } from 'motion/react';
-import { useEffect } from 'react';
-import { say } from '../engine/audio';
-import { useProgress } from '../engine/store';
+import { useEffect, useState, type ReactNode } from 'react';
+import { canTalk, say } from '../engine/audio';
+import { tell, useProgress } from '../engine/store';
 import { DAYS, PLAN, UNITS } from '../content/course';
+import { friendName } from '../content/games';
+import { HELP, helpOf } from '../content/help';
 import { L } from '../content/lines';
 import { MAGIC } from '../content/magic';
-import { Big, Owl, Pic } from '../ui/kit';
+import { Big, Owl, Pic, wait } from '../ui/kit';
+import { Explain } from './Explain';
 import { fetchLesson } from './SessionScreen';
+
+type RowName = 'friends' | 'words';
+/** a row of things he can do again: what it is, one line that says how, and a "?" with the whole explanation */
+function Row({ name, onHelp, children }: { name: RowName; onHelp: (n: RowName) => void; children: ReactNode }) {
+  const h = HELP[name];
+  return (
+    <section className={`friends ${name}`}>
+      <header>
+        <span><b>{h.icon} {h.title}</b><small>{h.sub}</small></span>
+        <button className="what9" aria-label={`What is this? ${h.title}`} onClick={() => onHelp(name)}>?</button>
+      </header>
+      <div>{children}</div>
+    </section>
+  );
+}
+/** Hoot explains a new row once, and this hand shows it */
+const Hand = () => <motion.i className="hand9" aria-hidden initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: [16, 0] }} transition={{ opacity: { duration: 0.2 }, y: { duration: 0.45, repeat: Infinity, repeatType: 'mirror' } }}>👆</motion.i>;
 
 export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onPlay: (dayId: string, fresh?: boolean) => void; onVisit: (dayId: string) => void; onMagic: (id: string) => void; onStickers: () => void; onGrownups: () => void }) {
   const p = useProgress();
@@ -19,11 +39,26 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
   // he stopped in the middle of it: the big button goes on there
   const half = p.half[next.id];
 
-  // the magic words he has learned, newest first
-  const magic = MAGIC.filter((m) => p.magic[m.id]).reverse();
+  // the magic words he has learned, newest first (and those of the days he played before they had any)
+  const magic = MAGIC.filter((m, i) => p.magic[m.id] || p.done[DAYS[i]?.id]).reverse();
+
+  const [hand, setHand] = useState<RowName | null>(null);
+  const [help, setHelp] = useState<RowName | null>(null);
 
   useEffect(() => {
-    if (p.lastDay) say(L.welcomeBack);
+    let on = true;
+    (async () => {
+      // a row that is new for him: Hoot tells him once what he can do with it (one row at a time)
+      const fresh = magic.length && !p.told.words ? 'words' : friends.length && !p.told.friends ? 'friends' : null;
+      if (p.lastDay && !(await say(L.welcomeBack))) return;
+      if (!on || !fresh || !canTalk()) return;
+      setHand(fresh);
+      tell(fresh);
+      await say(fresh === 'words' ? L.rowWords : L.rowFriends);
+      await wait(2500);
+      if (on) setHand(null);
+    })();
+    return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // the next lesson comes to the phone while the start page is open, so it plays without internet too
@@ -37,8 +72,8 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
     <div className="screen home">
       <header className="bar">
         <h1>Sentence Train</h1>
-        {p.streak > 0 && <span className="pill flame">🔥 {p.streak}</span>}
-        <button className="pill" onClick={onStickers}>⭐ {p.stickers.length}</button>
+        {p.streak > 0 && <span className="pill flame"><b>🔥 {p.streak}</b><small>{p.streak > 1 ? 'days in a row' : 'day'}</small></span>}
+        <button className="pill" aria-label="My stickers" onClick={onStickers}><b>{p.stickers.length ? <Pic k={p.stickers[p.stickers.length - 1]} /> : '⭐'} {p.stickers.length}</b><small>stickers</small></button>
       </header>
 
       <motion.section className="today" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
@@ -53,25 +88,25 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
       {half && <button className="fresh9" onClick={() => onPlay(next.id, true)}>↺ Play it from the start</button>}
 
       {friends.length > 0 && (
-        <section className="friends">
-          <b>💬 Talk with a friend</b>
-          <div>
-            {friends.map((d) => (
-              <button key={d.id} aria-label={`Talk with ${d.scene!.cast!.host.id}`} onClick={() => onVisit(d.id)}>
-                <Pic k={`people/${d.scene!.cast!.host.id}-stand`} />
-              </button>
-            ))}
-          </div>
-        </section>
+        <Row name="friends" onHelp={setHelp}>
+          {friends.map((d, i) => (
+            <button key={d.id} className="pal9" aria-label={`Talk with ${friendName(d)}`} onClick={() => { tell('friends'); onVisit(d.id); }}>
+              <span><Pic k={`people/${d.scene!.cast!.host.id}-stand`} /></span><b>{friendName(d)}</b>
+              {hand === 'friends' && i === 0 && <Hand />}
+            </button>
+          ))}
+        </Row>
       )}
 
       {magic.length > 0 && (
-        <section className="friends whole9">
-          <b>🪄 My magic words</b>
-          <div>
-            {magic.map((m) => <button key={m.id} aria-label={m.say} onClick={() => onMagic(m.id)}><Pic k={m.pic} /></button>)}
-          </div>
-        </section>
+        <Row name="words" onHelp={setHelp}>
+          {magic.map((m, i) => (
+            <button key={m.id} className="wcard9" aria-label={m.say} onClick={() => { tell('words'); onMagic(m.id); }}>
+              <span><Pic k={m.pic} /></span><b>{m.say}</b>
+              {hand === 'words' && i === 0 && <Hand />}
+            </button>
+          ))}
+        </Row>
       )}
 
       <div className="path">
@@ -106,8 +141,9 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
 
       <footer className="homefoot">
         <span>{doneCount} of {PLAN.length} days</span>
-        <button className="link" onClick={onGrownups}>For grown-ups</button>
+        <button className="link" onClick={onGrownups}>For grown-ups: what is what?</button>
       </footer>
+      {help && <Explain help={helpOf(help)} go="Okay" onGo={() => setHelp(null)} />}
     </div>
   );
 }

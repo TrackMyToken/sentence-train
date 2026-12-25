@@ -42,14 +42,16 @@ export const MUM = {
   face: 'Listen, then make my face!',
   seek: 'Who is hiding? Tap a bush!',
   heShe: 'Is it he or she?',
-  board: 'Listen! Who gets on the train?',
+  board: 'Listen, and tap! Who gets on the train?',
   go: 'All aboard! Choo, choo!',
-  coach: 'Listen! What is it doing?',
-  coachFree: 'Now you are the coach! Pick anything!',
+  coach: 'Listen, and tap the picture! What is it doing?',
+  coachFree: 'Now you are the coach! Tap a picture!',
   faceFree: 'Now make a funny face!',
   find: (n: string) => `Can you find the ${n}?`,
+  /** he has said it, and then his words fall out of the bubble */
+  mixed: 'Oh no! Leo’s words fell down! Tap them, and help Leo!',
   help: 'Help Leo say it!',
-  judge: 'Is Leo right?',
+  judge: 'Is Leo right? Or is he silly?',
   right: 'Yes! Leo is right!',
   fix: (n: string) => `Silly Leo! It is ${an(n)} ${n}.`,
   fixSay: (v: string) => `Silly Leo! It is ${v}.`,
@@ -141,9 +143,9 @@ export function findEpisode(day: Day, world: World, rounds = 3): SceneStory {
 export function buildEpisode(day: Day, world: World, rounds = 3): SceneStory {
   const pool = draw(placed(day.cards)).slice(0, rounds);
   const beats: Beat[] = [caption(HOOT.build)];
-  for (const c of pool) {
-    beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'say', who: hostOf(world).id, voice: hostOf(world).voice, text: MUM.help }, { do: 'build', who: kidOf(world).id, voice: kidOf(world).voice, s: c.s, card: c.id });
-  }
+  pool.forEach((c, i) => {
+    beats.push({ do: 'clear' }, ...addAll(place(world, [c])), { do: 'wait', ms: 300 }, { do: 'build', who: kidOf(world).id, voice: kidOf(world).voice, s: c.s, card: c.id, ask: i ? MUM.help : MUM.mixed });
+  });
   return scene(world, 'Help Leo', beats);
 }
 
@@ -376,7 +378,7 @@ export function practiceLines(day: Day): [string, Voice][] {
   const out: [string, Voice][] = [];
   const H = day.world!.cast.host.voice, K = day.world!.cast.kid.voice;
   Object.values(HOOT).forEach((t) => out.push([t, 'hoot']));
-  [MUM.help, MUM.judge, MUM.right, MUM.again, MUM.echo, MUM.clap, MUM.box, MUM.whatIs, MUM.wait].forEach((t) => out.push([t, H]));
+  [MUM.mixed, MUM.help, MUM.judge, MUM.right, MUM.again, MUM.echo, MUM.clap, MUM.box, MUM.whatIs, MUM.wait].forEach((t) => out.push([t, H]));
   if (day.flow?.includes('pop')) {
     out.push([MUM.pop, H]);
     for (const c of placed((day.review ?? [day.cards]).flat())) out.push([sentence(c.s), H], [sentence(c.s), K], [c.thing!.name, 'hoot']);

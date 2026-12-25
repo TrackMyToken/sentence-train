@@ -1,5 +1,5 @@
 import { S, text } from './build';
-import { NUM } from './games';
+import { NUM, SAY } from './games';
 import { MUM, scene } from './practice';
 import { H, K, both, pick3, rnd, shuffle, type Game } from './special';
 import { EXPLAIN, type Explain } from './explain';
@@ -12,9 +12,9 @@ import type { Beat, Card, Day, Episode, Patient, Reply, SceneStory, Thing, Turn,
  * Each game has a title for the owl, a builder and the list of its lines; src/games/More.tsx plays them.
  */
 export const MSAY = {
-  mine: 'Everything is in one basket! Listen! Whose is it?',
-  museum: 'Listen! Is it near, or far away?',
-  snow: 'Which snowball? Listen!',
+  mine: 'Everything is in one basket! Listen, and tap the right friend! Whose is it?',
+  museum: 'Listen, and tap it! Is it near, or far away?',
+  snow: 'Listen, and tap the right snowball!',
   snowEnd: 'Look! Our snowman can dance!',
   shop: 'Hello! What do you want to buy?',
   shopNow: 'Now you ask me!',
@@ -29,11 +29,12 @@ export const MSAY = {
   yes: 'Yes, it is!',
   no: 'No, it isn’t!',
   reply: 'Friends are flying by! What do you say to them?',
+  replyHow: 'What do you say? Tap a picture, and listen!',
   replyNow: 'Now you say it!',
   replyEnd: 'We are so high! I can touch the sun!',
-  album: 'Look at my photos! Is it now, or yesterday?',
+  album: 'Listen, and tap the right photo! Is it now, or yesterday?',
   albumEnd: 'Look at our album! Tap a photo!',
-  trip: 'Listen! I will tell you about my trip!',
+  trip: 'Listen to my trip, and tap the right pictures!',
   tripFree: 'Now it is your trip! Where did you go?',
   tripAte: 'What did you eat?',
   tripSaw: 'And what did you see?',
@@ -43,11 +44,11 @@ export const MSAY = {
   newsNext: 'And what else did you do?',
   newsShow: 'And now, the news!',
   newsEnd: 'Bravo! You are a star!',
-  crystal: 'Rub the crystal balls and look inside!',
+  crystal: 'Rub the crystal balls, and look inside! Then tap the right one!',
   time: 'Listen, then pull the big lever!',
   timeFree: 'Now you are the driver! Pick a picture, then pull the lever!',
   timeNow: 'Now you say it!',
-  doctor: 'You are the doctor today! What can help?',
+  doctor: 'You are the doctor today! What can help? Tap it!',
   doctorEnd: 'Everybody is happy! You are the best doctor!',
   order: 'Oh dear! The pictures are mixed up!',
   order1: 'What is first?',
@@ -175,7 +176,7 @@ export const MORE: Record<More, Game> = {
   reply: {
     hoot: 'Up, up, up we go!', caption: 'What do you say?',
     build: () => ({ g: 'reply', rounds: [...shuffle(REPLIES).slice(0, 3), BYE] }),
-    lines: (d) => [[MSAY.reply, H(d)], [MSAY.replyNow, H(d)], [MSAY.replyEnd, H(d)], ...[...REPLIES, BYE].flatMap((r): [string, Voice][] => [[r.say, r.voice], ...r.replies.map(([t]): [string, Voice] => [t, K(d)])])],
+    lines: (d) => [[MSAY.reply, H(d)], [MSAY.replyHow, H(d)], [SAY.red, H(d)], [MSAY.replyNow, H(d)], [MSAY.replyEnd, H(d)], ...[...REPLIES, BYE].flatMap((r): [string, Voice][] => [[r.say, r.voice], ...r.replies.map(([t]): [string, Voice] => [t, K(d)])])],
   },
   album: {
     hoot: 'Old photos! Let’s look!', caption: 'Now, or yesterday?',

@@ -1,7 +1,7 @@
-import { S, text } from './build';
+import { S, ideasOf, text } from './build';
 import { itIs, nameOf, type Prep } from './places';
 import { MUM, draw, scene } from './practice';
-import type { Beat, Card, Day, GameData, SceneStory, Sentence, Size, Voice, World } from './types';
+import type { Actor, Beat, Card, Day, GameData, SceneStory, Sentence, Size, Voice, World } from './types';
 
 /*
  * The one-of-a-kind games of Unit 2 onwards. Each builder returns a scene with one `game` beat;
@@ -12,8 +12,8 @@ const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1
 
 export const NUM = ['', 'one', 'two', 'three', 'four', 'five'];
 export const SAY = {
-  spot: 'Listen! Look at the two stages!',
-  serve: 'Listen to the order, please!',
+  spot: 'Look, two stages! Listen, and tap the right one!',
+  serve: 'Listen, and tap the right food!',
   serveWho: 'Who wants it?',
   map: 'Listen! Find the picture, and the ship will sail!',
   chest: 'Treasure! Tap, tap, tap the box!',
@@ -27,23 +27,31 @@ export const SAY = {
   memory: 'Turn two cards! Can you find the same?',
   memoryEnd: 'You found them all!',
   put: (n: string, p: string, f: string) => `Put the ${n} ${p} the ${f}!`,
-  torch: 'It is dark! Move your light and look!',
-  detect: 'Ask me! What is lost?',
-  detectMore: 'What is next? Ask me!',
+  torch: 'It is dark! Move your light! Find it, and tap it!',
+  detect: 'Everything is lost! Tap a picture, and ask me!',
+  detectMore: 'What is next? Tap, and ask me!',
   detectEnd: 'We found everything! Great detective!',
-  blank: 'Oh no! A word is missing! Help me!',
+  blank: 'Oh no! A word is missing! Tap the right picture!',
   blankSay: (s: Sentence) => `${s.words.map((w) => (w.r === 'where' ? 'hmm' : w.t)).join(' ').replace(' hmm ', ', hmm, ')}!`,
   countdown: 'Five! Four! Three! Two! One! Tap the rocket!',
   fly: 'Wow! We are flying!',
   count: (n: number, one: string, many: string) => `Give me ${NUM[n]} ${n > 1 ? many : one}, please!`,
   machineFree: 'Now you choose! Make any toy!',
   bus: (a: string, b: string) => `The ${a} and the ${b}, get on the bus!`,
+  busIn: 'Who can get on the bus? Listen, and tap two friends!',
   busEnd: 'Beep, beep! Let’s go!',
   fish: 'Tap a fish, and it talks! Which one is right?',
+  /** when the first one has talked */
+  red: 'Is it right? Then tap the red button!',
   missing: 'Look at the table! Remember everything!',
   gone: 'Oh! What is missing?',
-  chat: 'Let’s talk! You can say anything!',
+  chat: 'Let’s talk! I have three questions for you!',
   chatEnd: 'I love talking with you!',
+  /** a friend from an earlier day comes to talk */
+  visit: (n: string) => `Hello! It is me, ${n}! I have three questions for you!`,
+  drop: (n: string) => `Hello! It is me, ${n}! I have a question for you!`,
+  you: 'And you? Tap a picture, and say it!',
+  bye: 'I love talking with you! Bye-bye!',
 };
 export const CAPTION: Record<string, string> = {
   spot: 'One, or many?',
@@ -62,7 +70,7 @@ export const CAPTION: Record<string, string> = {
   bus: 'Who gets on the bus?',
   fish: 'Let’s go fishing!',
   missing: 'Magic! Something is gone!',
-  chat: 'Chat time!',
+  chat: 'Talk with your friend!',
 };
 
 const play = (world: World, key: string, game: GameData): SceneStory => {
@@ -205,7 +213,20 @@ export function blankEpisode(day: Day, world: World, rounds = 5): SceneStory {
 }
 
 /** the host talks with the child; there is no wrong answer */
-export const chatEpisode = (day: Day, world: World): SceneStory => play(world, 'chat', { g: 'chat', turns: day.chat! });
+/** the friend of a day, as he is called */
+export const friendName = (day: Day) => { const id = day.scene?.cast?.host.id ?? day.world!.cast.host.id; return id === 'hootie' ? 'Hoot' : id[0].toUpperCase() + id.slice(1); };
+
+/**
+ * The friend stands close to him, because now they talk with each other, and Leo is only there to help.
+ * day: in the friend's own lesson; visit: he tapped the friend on the start page; drop: the friend drops in with one question.
+ */
+export function chatEpisode(day: Day, world: World, kind: 'day' | 'visit' | 'drop' = 'day', leo = false): SceneStory {
+  const h = world.cast.host, name = friendName(day), comes = kind !== 'day';
+  const people = world.people.map((a): Actor => (a.id === h.id ? { ...a, x: 79, y: 99, size: Math.min(38, Math.round(a.size * 1.35)), hidden: comes } : { ...a, x: 10, size: 18 }));
+  const story = play({ ...world, people }, 'chat', { g: 'chat', turns: day.chat!, name, intro: comes ? SAY[kind](name) : SAY.chat, you: SAY.you, bye: comes ? SAY.bye : SAY.chatEnd, leo });
+  if (comes) story.beats.splice(2, 0, { do: 'show', who: h.id, from: 'right' });
+  return story;
+}
 
 /** "Give me three apples, please!": the counting itself is the game */
 export function countEpisode(day: Day, world: World, rounds = 4): SceneStory {
@@ -307,7 +328,7 @@ export function gameLines(day: Day): [string, Voice][] {
     day.review!.flat().forEach((c) => { if (c.thing!.art.startsWith('pos:')) { both(c.s); out.push([SAY.blankSay(c.s), H]); } });
     ['on', 'in', 'under', 'next to', 'behind'].forEach((p) => out.push([p, 'hoot']));
   }
-  if (day.chat) { out.push([SAY.chat, H], [SAY.chatEnd, H]); day.chat.forEach((t) => out.push([t.q, H], [t.re, H], [t.hint, K])); }
+  if (day.chat) { [SAY.chat, SAY.chatEnd, SAY.visit(friendName(day)), SAY.drop(friendName(day)), SAY.you, SAY.bye].forEach((t) => out.push([t, H])); day.chat.forEach((t) => out.push([t.q, H], [t.re, H], ...ideasOf(t).map((x): [string, Voice] => [x.text, K]))); }
   if (has('count')) {
     NUM.slice(1).forEach((n) => out.push([n, 'hoot']));
     day.snacks!.forEach(([one, many, art]) => [1, 2, 3, 4, 5].forEach((n) => { const s = snack(n, one, many, art); out.push([SAY.count(n, one, many), H], [text(s), K], ...s.words.map((w): [string, Voice] => [w.t, 'hoot'])); }));
@@ -318,8 +339,8 @@ export function gameLines(day: Day): [string, Voice][] {
     Object.values(day.toy!.make).forEach((s) => out.push([text(s), K]));
     ['big', 'small', ...day.toy!.colours].forEach((w) => out.push([w, 'hoot']));
   }
-  if (has('bus')) { out.push([SAY.busEnd, H]); day.cards.forEach((c) => { const [a, b] = two(c); out.push([SAY.bus(a.name, b.name), H], [text(c.s), K], [a.name, 'hoot'], [b.name, 'hoot']); }); }
-  if (has('fish')) { out.push([SAY.fish, H]); day.review!.flat().forEach((c) => out.push([text(c.s), 'hoot'], [text(c.s), K])); }
+  if (has('bus')) { out.push([SAY.busIn, H], [SAY.busEnd, H]); day.cards.forEach((c) => { const [a, b] = two(c); out.push([SAY.bus(a.name, b.name), H], [text(c.s), K], [a.name, 'hoot'], [b.name, 'hoot']); }); }
+  if (has('fish')) { out.push([SAY.fish, H], [SAY.red, H]); day.review!.flat().forEach((c) => out.push([text(c.s), 'hoot'], [text(c.s), K])); }
   if (has('missing')) { out.push([SAY.missing, H], [SAY.gone, H]); day.cards.forEach((c) => out.push([text(c.s), K], [c.thing!.value!, 'hoot'])); }
   if (out.length) out.push([MUM.oops, H]);
   return out;

@@ -10,6 +10,7 @@ const BASE = import.meta.env.BASE_URL;
 /** Until a picture is drawn in ChatGPT, a placeholder emoji keeps development moving. */
 const PLACEHOLDER: Record<string, string> = {
   'icon/star': '⭐',
+  'icon/choc': '🍫',
   'icon/this': '👉',
   'icon/plus': '➕',
   'icon/dot': '⭐',
@@ -99,10 +100,11 @@ const MANY: Record<number, [number, number, number][]> = {
 
 export const spotStyle = (s: Spot): React.CSSProperties => ({ left: `${s.x - s.s / 2}%`, bottom: `${s.b}%`, width: `${s.s}%`, zIndex: s.back ? 1 : 3, clipPath: s.clip ? `inset(-20% 0 ${s.clip}% 0)` : undefined });
 
+const FAMILY = ['people/leo-stand', 'people/mum-stand', 'people/dad-stand', 'people/nana-stand', 'people/gpa-stand'];
 /** pictures made of others: what stands beside, and a little badge */
-const MADE = /^(trio|likes|like|yuck|can|cant|lost|big|small|duo|have|near|far|shadow|was|now|will|ate|saw|went|why|want|lets|ask|morn|noon|night|of|but|no|must|when|did|didnt|soon):(.+)$/;
+const MADE = /^(trio|likes|like|yuck|can|cant|lost|big|small|duo|have|near|far|shadow|was|now|will|ate|saw|went|why|want|lets|ask|morn|noon|night|of|but|no|must|when|did|didnt|soon|quest):(.+)$/;
 const WITH: Record<string, string> = { near: 'people/leo-point', far: 'people/leo-point', saw: 'people/leo-point', ate: 'people/leo-jump', want: 'people/leo-stand', ask: 'people/muffin-talk' };
-const BADGE: Record<string, string> = { like: '😋', yuck: '🤢', can: '✅', cant: '❌', lost: '❓', saw: '👀', want: '✨', ask: '❓', lets: '💡', morn: '🌅', noon: '☀️', night: '🌙', did: '❓', didnt: '❌', soon: '⏳' };
+const BADGE: Record<string, string> = { like: '😋', yuck: '🤢', can: '✅', cant: '❌', lost: '❓', saw: '👀', want: '✨', ask: '❓', lets: '💡', morn: '🌅', noon: '☀️', night: '🌙', did: '❓', didnt: '❌', soon: '⏳', quest: '❓' };
 export const WEATHER: Record<string, string> = { rain: '🌧️', snow: '❄️', sun: '☀️', wind: '💨', dark: '🌙', cold: '🥶', hungry: '😋', tired: '🥱', happy: '😄' };
 
 export function Pic({ k, className, style }: { k: string; className?: string; style?: React.CSSProperties }) {
@@ -124,16 +126,20 @@ export function Pic({ k, className, style }: { k: string; className?: string; st
     return (
       <span className={`pic made ${kind} ${className || ''}`} style={style}>
         {parts.map((x, i) => <span key={i} className={`m${i}`}><Pic k={x} /></span>)}
-        {badge && <b>{badge}</b>}
+        {badge && <b><u>{badge}</u></b>}
       </span>
     );
   }
   // "there:3|sticker/frog|bg/kitchen": one to five things in a place
   const there = /^there:(\d)\|([^|]+)\|(.+)$/.exec(k);
   if (there) return <span className={`pic made there ${className || ''}`} style={style}><span className="m0"><Pic k={there[3]} /></span><span className="m1"><Pic k={there[1] === '1' ? there[2] : `many:${there[1]}|${there[2]}`} /></span></span>;
+  // "num:4": the number with its dots; "fam:4": so many people in a house
+  const num = /^(num|fam):(\d)$/.exec(k);
+  if (num) return num[1] === 'num' ? <span className={`pic made num ${className || ''}`} style={style}><strong>{num[2]}</strong><em style={{ fontSize: `${Math.min(15, 80 / +num[2])}cqw` }}>{'●'.repeat(+num[2])}</em></span>
+    : <span className={`pic made fam f${num[2]} ${className || ''}`} style={style}>{FAMILY.slice(0, +num[2]).map((x) => <span key={x}><Pic k={x} /></span>)}</span>;
   // "than:big|sticker/elephant|sticker/mouse": the first one is meant, so it stands on a star
   const than = /^than:(\w+)\|([^|]+)\|(.+)$/.exec(k);
-  if (than) return <span className={`pic made than t-${than[1]} ${className || ''}`} style={style}><span className="m0"><Pic k={than[2]} /></span><span className="m1"><Pic k={than[3]} /></span><b>{than[1] === 'fast' ? '💨' : '⭐'}</b></span>;
+  if (than) return <span className={`pic made than t-${than[1]} ${className || ''}`} style={style}><span className="m0"><Pic k={than[2]} /></span><span className="m1"><Pic k={than[3]} /></span><b><u>{than[1] === 'fast' ? '💨' : '⭐'}</u></b></span>;
   // "best:0|a|b|c": three in a row, and one of them wears the crown
   const best = /^best:(\d)\|(.+)$/.exec(k);
   if (best) return <span className={`pic made best ${className || ''}`} style={style}>{best[2].split('|').map((x, i) => { const [art, size] = x.split('*'); return <span key={i} style={{ width: `${size ?? 36}%` }}>{i === +best[1] && <i><Pic k="sticker/crown" /></i>}<Pic k={art} /></span>; })}</span>;
@@ -256,13 +262,14 @@ export function Owl({ mood = 'talk', talking, onClick }: { mood?: Mood; talking?
   );
 }
 
-export function OwlSays({ text, mood, talking, wizard, onOwl }: { text: string; mood?: Mood; talking?: boolean; /** magic words: Hoot wears his hat */ wizard?: boolean; onOwl?: () => void }) {
+export function OwlSays({ text, sub, mood, talking, wizard, onOwl, onHelp }: { text: string; /** a small line for the grown-up */ sub?: string; mood?: Mood; talking?: boolean; /** magic words: Hoot wears his hat */ wizard?: boolean; onOwl?: () => void; onHelp?: () => void }) {
   return (
     <div className="owlsays">
       {wizard && <motion.i className="hat9" initial={{ y: -40, rotate: -40, opacity: 0 }} animate={{ y: 0, rotate: -8, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 12 }}>🎩</motion.i>}
       <Owl mood={mood} talking={talking} onClick={onOwl} />
       <motion.div className="bubble" key={text} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-        {text}
+        <span>{text}{sub && <small>{sub}</small>}</span>
+        {onHelp && <button className="what9" aria-label="What is this?" onClick={onHelp}>?</button>}
       </motion.div>
     </div>
   );

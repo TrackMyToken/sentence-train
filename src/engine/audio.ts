@@ -19,6 +19,9 @@ let ctx: AudioContext | null = null;
 let muted = false;
 /** the microphone is open */
 let listening = false;
+/** an iPhone needs a moment after the microphone before its loudspeaker is loud again; until then a line would be lost */
+let closedAt = -1e9;
+const LOUD_AGAIN = 240;
 const nameClip: { url: string | null } = { url: null };
 
 export function setMuted(m: boolean) {
@@ -34,7 +37,9 @@ export function setNameClip(url: string | null) {
  * after the microphone; while the microphone is open the phone wants 'play-and-record'.
  */
 export function soundMode(type: 'playback' | 'play-and-record') {
+  const was = listening;
   listening = type !== 'playback';
+  if (was && !listening) closedAt = performance.now();
   const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
   if (s) try { s.type = type; } catch { /* an older iPhone decides by itself */ }
 }
@@ -115,7 +120,14 @@ function line() {
       // cut off because the app went away: it goes on later
       player.play().catch(() => { if (!away()) failed(); });
     };
-    if (away()) onScreen().then(now); else now();
+    /** the tap that brings this line also closes the microphone, a moment later */
+    const loud = (since = performance.now()) => {
+      if (my !== token) return;
+      if (listening && performance.now() - since < 1500) { setTimeout(() => loud(since), 40); return; }
+      const rest = closedAt + LOUD_AGAIN - performance.now();
+      if (rest > 0) setTimeout(now, rest); else now();
+    };
+    if (away()) onScreen().then(() => loud()); else loud();
   };
   return { done, finish, watch, start };
 }
@@ -278,6 +290,8 @@ export async function playVoice(url: string, secs = 9): Promise<boolean> {
   return done;
 }
 
+/** he has tapped already, so the phone lets the app talk */
+export const canTalk = () => unlocked && !muted;
 export const isCurrent = (t: number) => t === token;
 export const currentToken = () => token;
 

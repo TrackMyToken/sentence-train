@@ -1,31 +1,29 @@
 import { SPELL } from './lines';
 import { LEO_MUM } from './practice';
-import type { Actor, Beat, MotionName, SceneStory, Voice } from './types';
+import { at, clap, day, fr, go, halt, hearts, hide, hoot, it, leo, look, many, night, off, says, show, showHearts, sound, spell, tell, turn, wait, with_, type Spell } from './stage';
+import { TODAY } from './today';
+import type { Beat, SceneStory, Voice } from './types';
 
 /*
  * Magic words: one short sentence a day that a small child can use the same evening.
- * He says it, and his voice makes something happen: the hero flies in, the train stops, the sun comes up.
+ * He says it, and his voice makes something happen: the giraffe brings the ball, the bus stops, the sun comes up.
  *
  * Children do not build their first conversations word by word. They pick up a few ready-made sentences,
  * use them to get into a game, and that brings them more English. So these come from the first day on,
  * beside the sentence patterns of the lessons, the most useful and the shortest ones first.
  *
- * Every one has two situations: in the first Leo says the words before him, in the second he has to know them.
- * On later days one of the two comes back (first after a day, then after longer and longer breaks).
- * The order is his own: each lesson teaches the next one he does not know yet, whatever day it is.
+ * Every day has its own. He learns them in the place of the day, with the friend and the things of the day (today.ts).
+ * On later days they come back (first after a day, then after longer and longer breaks): the first time in the scene
+ * that he knows, and then in another place (`a`, `b` below), as soon as he has been there and has met everybody in it.
  */
 
-interface Spell {
-  /** the words of this situation, if they are a little different ("I want some milk, please!") */
-  say?: string;
-  bg: string;
-  cast: Actor[];
-  before: Beat[];
-  after: Beat[];
-}
 export interface Magic {
   id: string;
   say: string;
+  /** when people say it: "When you need help, say: Help me, please!" */
+  when: string;
+  /** the same in the middle of the story, if it sounds different there: "Oops! That was you!" */
+  now?: string;
   /** the picture in his row of magic words */
   pic: string;
   a: Spell;
@@ -34,52 +32,9 @@ export interface Magic {
   home: string;
 }
 
-/* ---------- who can be there: voice and size ---------- */
-const FRIEND: Record<string, [Voice, number]> = {
-  mum: ['mum', 27], dad: ['dad', 28], nana: ['nana', 27], rosie: ['teacher', 27], momo: ['monkey', 22], mia: ['girl', 22], kiki: ['coach', 27], bruno: ['bear', 30],
-  polly: ['parrot', 26], pippo: ['pig', 26], lolly: ['bunny', 26], gus: ['goat', 26], zoom: ['hero', 26], tilly: ['mouse', 20], hopper: ['frog', 26], zib: ['alien', 24],
-  dilly: ['duck', 25], hetty: ['hippo', 27], toto: ['turtle', 26], kobi: ['koala', 26], dina: ['dino', 28], pingo: ['penguin', 25], gigi: ['giraffe', 28], ella: ['mammoth', 29],
-  cami: ['camel', 28], olive: ['ostrich', 27], spike: ['hedgehog', 25], zuri: ['zebra', 27], drago: ['dragon', 26], taro: ['tiger', 29], ollie: ['otter', 26], luna: ['cat', 25],
-  jojo: ['genie', 27], gogo: ['gorilla', 29], muffin: ['monster', 25], rudi: ['rooster', 26], otto: ['octopus', 29], molly: ['mole', 25], poppy: ['poodle', 27], maggie: ['magpie', 24], zippy: ['snail', 26], rory: ['lion', 29],
-  sissi: ['spider', 27], sid: ['snake', 28], hugo: ['giant', 36], puffy: ['cloud', 27], tut: ['mummy', 23], biscuit: ['hound', 27], lala: ['llama', 28], wilma: ['witch', 27], boris: ['troll', 28], coco: ['croc', 27],
-};
-const pose = (id: string, p: string) => (p.includes('/') ? p : `people/${id}-${p}`);
-/** Leo, on the left */
-const leo = (x = 14, art = 'stand', size = 22): Actor => ({ id: 'leo', art: pose('leo', art), x, y: 97, size, z: 6 });
-/** a friend, on the right */
-const fr = (id: string, x = 87, more: Partial<Actor> = {}): Actor => ({ id, art: pose(id, 'stand'), x, y: 98, size: FRIEND[id][1], z: 5, ...more });
-const at = (id: string, art: string, x: number, size: number, y = 96, more: Partial<Actor> = {}): Actor => ({ id, art, x, y, size, z: 4, ...more });
-const off = (a: Actor): Actor => ({ ...a, hidden: true });
-const many = (n: number, make: (i: number) => Actor) => Array.from({ length: n }, (_, i) => make(i));
-
-/* ---------- what happens ---------- */
-const hoot = (text: string): Beat[] => [{ do: 'say', who: 'hoot', voice: 'hoot', text }];
-/** a friend talks, and then stands (or stays) in the pose `rest` */
-const tell = (id: string, text: string, p = 'talk', rest = 'stand'): Beat[] => [{ do: 'pose', who: id, art: pose(id, p) }, { do: 'say', who: id, voice: FRIEND[id][0], text }, { do: 'pose', who: id, art: pose(id, rest) }];
-/** Leo talks; without `rest` he stays in the pose */
-const says = (text: string, p = 'point', rest = p): Beat[] => [{ do: 'pose', who: 'leo', art: pose('leo', p) }, { do: 'say', who: 'leo', voice: 'kid', text }, { do: 'pose', who: 'leo', art: pose('leo', rest) }];
-/** an animal or a thing talks */
-const it = (who: string, voice: Voice, text: string): Beat[] => [{ do: 'say', who, voice, text }];
-const look = (who: string, art: string, more: { flip?: boolean; motion?: MotionName } = {}): Beat => ({ do: 'pose', who, art: pose(who, art), ...more });
-const turn = (who: string, art: string): Beat => ({ do: 'pose', who, art, splash: true });
-const show = (who: string, from: 'left' | 'right' | 'top' | 'pop' = 'pop', motion?: MotionName): Beat => ({ do: 'show', who, from, motion });
-const hide = (who: string): Beat => ({ do: 'hide', who });
-const go = (who: string, to: { x?: number; y?: number; size?: number; secs?: number }, together = false): Beat => ({ do: 'go', who, ...to, together });
-const with_ = true;
-const halt = (who: string): Beat => ({ do: 'halt', who });
-const night: Beat = { do: 'light', to: 'night' };
-const day: Beat = { do: 'light', to: 'day' };
-const sound = (s: Extract<Beat, { do: 'sound' }>['s']): Beat => ({ do: 'sound', s });
-const wait = (ms: number): Beat => ({ do: 'wait', ms });
-const clap = (n = 6, gap = 300): Beat => ({ do: 'clap', n, gap });
-/** the same words once more, a moment later */
-const spell = (id: string, text: string, show?: string): Beat => ({ do: 'spell', id, text, how: 'now', show });
-const hearts = (n: number, x: number): Actor[] => many(n, (i) => off(at(`heart${i}`, 'icon/heart', x + [-14, 0, 14, -7, 8][i], 9, [52, 42, 54, 34, 30][i], { z: 8, motion: 'bob' })));
-const showHearts = (n: number): Beat[] => many(n, (i) => at(`heart${i}`, '', 0, 0)).map((h) => ({ do: 'show', who: h.id, from: 'pop' }));
-
-export const MAGIC: Magic[] = [
+const WORDS: Magic[] = [
   {
-    id: 'help', say: 'Help me, please!', pic: 'leo-do/pull',
+    id: 'help', say: 'Help me, please!', when: 'you need help', pic: 'sticker/giraffe',
     a: {
       bg: 'bg/beach', cast: [leo(24, 'leo-do/pull', 26), at('chest', 'prop/chest', 53, 27), off(fr('zoom'))],
       before: says('Oh no! This is too heavy!', 'leo-do/pull'),
@@ -93,7 +48,7 @@ export const MAGIC: Magic[] = [
     home: 'Before you help today, wait three seconds and smile. The words may come by themselves.',
   },
   {
-    id: 'what', say: 'What is this?', pic: 'sticker/gift-closed',
+    id: 'what', say: 'What is this?', when: 'you see something new', pic: 'sticker/gift-closed',
     a: {
       bg: 'bg/garden', cast: [leo(), at('box', 'sticker/gift-closed', 50, 25, 96, { motion: 'wiggle' }), off(at('frog', 'sticker/frog', 50, 20, 74)), fr('dilly')],
       before: says('Oh! The box is moving!'),
@@ -107,7 +62,7 @@ export const MAGIC: Magic[] = [
     home: 'Hide something in a bag and shake it. When they ask, pull it out: "It is a spoon!" This question brings them a new word every time.',
   },
   {
-    id: 'come', say: 'Come here!', pic: 'act/dog-run',
+    id: 'come', say: 'Come here!', when: 'you want somebody to come', pic: 'act/dog-run',
     a: {
       bg: 'bg/park', cast: [leo(), at('dog', 'sticker/dog', 60, 9, 71)],
       before: says('Look! A dog! It is far away!'),
@@ -121,7 +76,7 @@ export const MAGIC: Magic[] = [
     home: 'Play it in the living room: they call "Come here!" and you come as a dog, then as an elephant.',
   },
   {
-    id: 'thanks', say: 'Thank you!', pic: 'sticker/ice-cream',
+    id: 'thanks', say: 'Thank you!', when: 'somebody gives you something', pic: 'sticker/crown',
     a: {
       bg: 'bg/street', cast: [leo(), fr('lolly'), off(at('ice', 'sticker/ice-cream', 68, 14, 74)), off(at('ice2', 'sticker/ice-cream', 68, 14, 74))],
       before: [show('ice'), ...tell('lolly', 'Hello, Leo! This is for you!'), go('ice', { x: 31, y: 76 })],
@@ -135,7 +90,7 @@ export const MAGIC: Magic[] = [
     home: 'Say it to each other all day long, even for tiny things: the spoon, the towel, the open door.',
   },
   {
-    id: 'again', say: 'Again, please!', pic: 'act/elephant-dance',
+    id: 'again', say: 'Again, please!', when: 'something is fun', now: 'That was fun!', pic: 'act/elephant-dance',
     a: {
       bg: 'bg/disco', cast: [leo(), at('ele', 'act/elephant-dance', 55, 32), off(at('cat', 'act/cat-dance', 78, 21, 92)), off(at('dog', 'act/dog-dance', 91, 21, 97, { flip: true }))],
       before: [clap(5), { do: 'pose', who: 'ele', art: 'do/elephant' }, ...says('Ha ha! That was funny!', 'leo-is/laugh')],
@@ -149,7 +104,7 @@ export const MAGIC: Magic[] = [
     home: 'Do something they love (a swing, a tickle, a silly face), stop, and wait. No "Again, please!", no more.',
   },
   {
-    id: 'look', say: 'Look at me!', pic: 'leo-do/oneleg',
+    id: 'look', say: 'Look at me!', when: 'you want somebody to look', pic: 'leo-do/oneleg',
     a: {
       bg: 'bg/livingroom', cast: [leo(22, 'leo-do/oneleg', 27), fr('mum', 84)],
       before: [...says('Mum! I am standing on one leg!', 'leo-do/oneleg'), ...tell('mum', 'Hmm! Where is my phone?')],
@@ -163,7 +118,7 @@ export const MAGIC: Magic[] = [
     home: 'When they show you something, look up at once and say what you see: "Wow, you are jumping!"',
   },
   {
-    id: 'stop', say: 'Stop!', pic: 'prop/stop',
+    id: 'stop', say: 'Stop!', when: 'you want it to stop', pic: 'prop/stop',
     a: {
       bg: 'bg/station', cast: [leo(10), at('snail', 'sticker/snail', 32, 13, 76), at('train', 'train/engine', 124, 34, 78, { z: 3 })],
       before: [sound('whoosh'), go('train', { x: 100, secs: 0.9 }), ...says('Oh no! Look! A little snail!'), go('train', { x: 58, secs: 13 }, with_)],
@@ -177,7 +132,7 @@ export const MAGIC: Magic[] = [
     home: 'You are a car. You drive around the room until they say "Stop!" Then swap.',
   },
   {
-    id: 'go', say: 'Let’s go!', pic: 'prop/openbus',
+    id: 'go', say: 'Let’s go!', when: 'everybody is ready', pic: 'train/engine',
     a: {
       bg: 'bg/busstop', cast: [{ ...leo(60, 'wave', 17), y: 62, z: 3 }, at('bus', 'prop/openbus', 56, 48, 98), fr('hetty', 90)],
       before: tell('hetty', 'Hello, Leo! Are you ready?'),
@@ -191,7 +146,7 @@ export const MAGIC: Magic[] = [
     home: 'They are the driver today. Nobody leaves the house, the shop or the car before they say "Let’s go!"',
   },
   {
-    id: 'want', say: 'I want some water, please!', pic: 'cure/water',
+    id: 'want', say: 'I want some water, please!', when: 'you are thirsty', pic: 'cure/water',
     a: {
       bg: 'bg/desert', cast: [leo(16, 'leo-is/tired', 24), fr('cami'), off(at('water', 'cure/water', 66, 14, 74)), off(at('drops', 'icon/drops', 34, 14, 56, { z: 8 }))],
       before: says('Phew! It is so hot!', 'leo-is/tired'),
@@ -206,7 +161,7 @@ export const MAGIC: Magic[] = [
     home: 'At the table, a pointing finger gets a question: "What do you want?" Wait for "I want some…, please!"',
   },
   {
-    id: 'turn', say: 'My turn!', pic: 'leo-do/kick',
+    id: 'turn', say: 'My turn!', when: 'you want to do it now', pic: 'prop/mic',
     a: {
       bg: 'bg/playground', cast: [leo(15), at('ball', 'sticker/ball', 66, 14, 96, { motion: 'bounce' }), fr('kiki', 86)],
       before: tell('kiki', 'Hop, hop, hop! I have the ball!', 'cheer'),
@@ -220,7 +175,7 @@ export const MAGIC: Magic[] = [
     home: 'Roll a ball or build a tower together, one block each. You take two turns by mistake and wait.',
   },
   {
-    id: 'open', say: 'Open it, please!', pic: 'school/bottle',
+    id: 'open', say: 'Open it, please!', when: 'something is closed', now: 'It is closed!', pic: 'prop/chest',
     a: {
       bg: 'bg/livingroom', cast: [leo(16), at('bottle', 'school/bottle', 38, 17, 80, { motion: 'wiggle' }), fr('dad'), off(at('drops', 'icon/drops', 66, 22, 58, { z: 8 }))],
       before: says('Hmm! I can’t open my bottle!'),
@@ -234,7 +189,7 @@ export const MAGIC: Magic[] = [
     home: 'Close a box or a banana (you hold it shut) and offer it. Open it as soon as they ask.',
   },
   {
-    id: 'toilet', say: 'I need the toilet!', pic: 'icon/toilet',
+    id: 'toilet', say: 'I need the toilet!', when: 'you need to pee', now: 'You need to pee! Quick!', pic: 'icon/toilet',
     a: {
       bg: 'bg/classroom', cast: [leo(20, 'leo-do/tiptoe', 24), fr('rosie')],
       before: [look('leo', 'leo-do/tiptoe', { motion: 'wiggle' }), ...says('Uh oh! Uh oh!', 'leo-do/tiptoe'), ...tell('rosie', 'What is it, Leo?')],
@@ -248,7 +203,7 @@ export const MAGIC: Magic[] = [
     home: 'Teach the teacher too: this is the first sentence they need at school.',
   },
   {
-    id: 'play', say: 'Let’s play!', pic: 'kids/zoe-happy',
+    id: 'play', say: 'Let’s play!', when: 'you want to play with somebody', pic: 'sticker/bear',
     a: {
       bg: 'bg/playground', cast: [leo(), at('zoe', 'kids/zoe-sad', 74, 26, 97, { z: 5 }), off(at('ball', 'sticker/ball', 44, 15, 96))],
       before: hoot('Look! This is Zoe. She is all alone.'),
@@ -262,7 +217,7 @@ export const MAGIC: Magic[] = [
     home: 'At the park, say it with them first, to one child. One friend is the best English teacher there is.',
   },
   {
-    id: 'idk', say: 'I don’t know!', pic: 'people/spike-wow',
+    id: 'idk', say: 'I don’t know!', when: 'you don’t know the answer', pic: 'people/hopper-wow',
     a: {
       bg: 'bg/lab', cast: [leo(), fr('spike')],
       before: tell('spike', 'Leo! What is seven times eight?'),
@@ -276,7 +231,7 @@ export const MAGIC: Magic[] = [
     home: 'Ask a silly question: "How many cars are there in our city?" It is fine not to know, and it keeps the talk going.',
   },
   {
-    id: 'metoo', say: 'Me too!', pic: 'leo-as/frog',
+    id: 'metoo', say: 'Me too!', when: 'it is the same for you', pic: 'food/carrot',
     a: {
       bg: 'bg/street', cast: [leo(), fr('lolly'), at('ice', 'sticker/ice-cream', 68, 14, 76), off(at('ice2', 'sticker/ice-cream', 34, 15, 76))],
       before: tell('lolly', 'I like ice cream!', 'cheer'),
@@ -290,7 +245,7 @@ export const MAGIC: Magic[] = [
     home: 'Say what you like at dinner: "I like rice!" Let them join in: "Me too!" Then they start, and you say it.',
   },
   {
-    id: 'wait', say: 'Wait for me!', pic: 'leo-do/run',
+    id: 'wait', say: 'Wait for me!', when: 'they go without you', pic: 'sticker/duck',
     a: {
       bg: 'bg/busstop', cast: [leo(13, 'leo-do/run', 24), at('bus', 'sticker/bus', 58, 38, 96, { flip: true })],
       before: [sound('beep'), go('bus', { x: 92, secs: 12 }, with_), ...says('Oh no! The bus!', 'leo-do/run')],
@@ -304,7 +259,7 @@ export const MAGIC: Magic[] = [
     home: 'Walk one step ahead on the way to the shop. Stop dead when you hear the words.',
   },
   {
-    id: 'sorry', say: 'Sorry!', pic: 'people/pippo-wow',
+    id: 'sorry', say: 'Sorry!', when: 'you make a mistake', now: 'Oops! That was you!', pic: 'museum/vase',
     a: {
       bg: 'bg/park', cast: [leo(16), off(at('ball', 'sticker/ball', 34, 13, 90, { z: 6 })), fr('pippo', 84)],
       before: [look('leo', 'leo-do/kick'), show('ball'), go('ball', { x: 80, y: 60, secs: 0.45 }), sound('drum'), ...tell('pippo', 'Ouch! My head!', 'wow', 'wow'), look('leo', 'leo-is/scared')],
@@ -318,7 +273,7 @@ export const MAGIC: Magic[] = [
     home: 'Say it yourself when something falls or you are late. Children copy this one from you, not from an app.',
   },
   {
-    id: 'more', say: 'One more, please!', pic: 'sticker/cookie',
+    id: 'more', say: 'One more, please!', when: 'you want one more', pic: 'sticker/cookie',
     a: {
       bg: 'bg/kitchen', cast: [leo(13), fr('pippo'), off(at('c0', 'sticker/cookie', 40, 15)), ...many(6, (i) => off(at(`c${i + 1}`, 'sticker/cookie', [53, 66, 46, 60, 53, 50][i], 15, [96, 96, 76, 76, 57, 38][i])))],
       before: [show('c0'), ...tell('pippo', 'Here is a cookie for you!')],
@@ -332,7 +287,7 @@ export const MAGIC: Magic[] = [
     home: 'Give one grape, one cracker, one page of the book. Keep the rest in your hand.',
   },
   {
-    id: 'where', say: 'Where are you?', pic: 'leo-do/search',
+    id: 'where', say: 'Where are you?', when: 'you are looking for somebody', pic: 'leo-do/search',
     a: {
       bg: 'bg/forest', cast: [leo(16, 'leo-do/search', 25), at('bush', 'home/bush', 62, 32, 98, { z: 5, motion: 'wiggle' }), off(at('momo', 'people/momo-jump', 62, 23, 92, { z: 4 }))],
       before: it('bush', 'monkey', 'Hee hee hee! Find me!'),
@@ -346,7 +301,7 @@ export const MAGIC: Magic[] = [
     home: 'Hide badly, behind a curtain with your feet showing. Come out with "Here I am!" Then they hide.',
   },
   {
-    id: 'can', say: 'I can do it!', pic: 'leo-do/lift',
+    id: 'can', say: 'I can do it!', when: 'you don’t need help', pic: 'leo-do/lift',
     a: {
       bg: 'bg/sports', cast: [leo(16), at('car', 'paint/car-blue', 46, 29, 96), fr('kiki')],
       before: tell('kiki', 'This car is so heavy! Do you need help?'),
@@ -360,7 +315,7 @@ export const MAGIC: Magic[] = [
     home: 'Shoes, zip, spoon: hold back your hands. When it works, say "You did it!"',
   },
   {
-    id: 'morning', say: 'Good morning!', pic: 'icon/sun',
+    id: 'morning', say: 'Good morning!', when: 'it is morning', pic: 'icon/sun',
     a: {
       bg: 'bg/farm', cast: [leo(13), at('cow', 'sticker/cow', 78, 28, 97), at('chick', 'sticker/chick', 45, 15, 96), at('z1', 'icon/zzz', 66, 10, 54, { z: 8, motion: 'float' }), at('z2', 'icon/zzz', 50, 8, 66, { z: 8, motion: 'float' }), off(at('sun', 'icon/sun', 40, 17, 60, { z: 1 }))],
       before: [night, sound('snore'), ...hoot('It is dark. Everybody is sleeping.')],
@@ -374,7 +329,7 @@ export const MAGIC: Magic[] = [
     home: 'Tomorrow they wake up the whole house: the sun, the teddy, the toothbrush. "Good morning, toothbrush!"',
   },
   {
-    id: 'name', say: 'What is your name?', pic: 'people/zib-stand',
+    id: 'name', say: 'What is your name?', when: 'you meet somebody new', pic: 'monster/green',
     a: {
       bg: 'bg/park', cast: [leo(), off(fr('zib', 74))],
       before: [sound('whoosh'), show('zib', 'top'), ...says('Oh! Who are you?', 'leo-is/scared', 'stand')],
@@ -388,7 +343,7 @@ export const MAGIC: Magic[] = [
     home: 'Let every toy have a name. They ask, you answer for the teddy: "I am Mister Bear!"',
   },
   {
-    id: 'no', say: 'No, thank you!', pic: 'wash/sock',
+    id: 'no', say: 'No, thank you!', when: 'you don’t want it', pic: 'wash/sock',
     a: {
       bg: 'bg/kitchen', cast: [leo(), at('sock', 'wash/sock', 54, 17, 68, { z: 3 }), at('soup', 'food/soup', 54, 27, 97), fr('pippo')],
       before: tell('pippo', 'Sock soup! Do you want some?', 'cheer'),
@@ -402,7 +357,7 @@ export const MAGIC: Magic[] = [
     home: 'Offer funny food: "Do you want a shoe for lunch?" Being able to say no politely makes children brave.',
   },
   {
-    id: 'okay', say: 'Are you okay?', pic: 'people/momo-sad',
+    id: 'okay', say: 'Are you okay?', when: 'something bad happens to somebody', now: 'Oh no! Your friend needs you!', pic: 'kids/sam-sad',
     a: {
       bg: 'bg/park', cast: [leo(), at('tree', 'sticker/tree', 62, 46, 96, { z: 3 }), { ...fr('momo', 62), art: 'people/momo-jump', y: 54 }],
       before: [...it('momo', 'monkey', 'Look! I can fly!'), go('momo', { y: 97, secs: 0.45 }), sound('drum'), ...tell('momo', 'Ouch!', 'sad', 'sad')],
@@ -416,7 +371,7 @@ export const MAGIC: Magic[] = [
     home: 'Fall over your own feet, very slowly. Let them come to you and ask.',
   },
   {
-    id: 'excuse', say: 'Excuse me!', pic: 'do/elephant',
+    id: 'excuse', say: 'Excuse me!', when: 'somebody does not see you', pic: 'do/elephant',
     a: {
       bg: 'bg/castle', cast: [leo(12), at('ele', 'do/elephant', 60, 46, 98)],
       before: says('A big elephant! I can’t go!'),
@@ -430,7 +385,7 @@ export const MAGIC: Magic[] = [
     home: 'Two grown-ups talk, a child wants something: do not answer to pulling. Turn round at once for "Excuse me!"',
   },
   {
-    id: 'doing', say: 'What are you doing?', pic: 'people/momo-eat',
+    id: 'doing', say: 'What are you doing?', when: 'somebody does something funny', pic: 'people/spike-cheer',
     a: {
       bg: 'bg/livingroom', cast: [leo(18, 'stand', 24), at('ele', 'act/elephant-dance', 66, 36)],
       before: [clap(4), ...says('Oh! Hello, elephant!')],
@@ -444,7 +399,7 @@ export const MAGIC: Magic[] = [
     home: 'Do something strange (a sock on your ear) and say nothing. They will ask. Answer in a whole sentence.',
   },
   {
-    id: 'hurts', say: 'It hurts!', pic: 'cure/plaster',
+    id: 'hurts', say: 'It hurts!', when: 'you hurt yourself', pic: 'cure/plaster',
     a: {
       bg: 'bg/clinic', cast: [leo(18, 'leo-is/sad', 24), fr('zuri'), off(at('plaster', 'cure/plaster', 66, 14, 74, { z: 7 }))],
       before: [...tell('zuri', 'Hello, Leo! What is wrong?'), ...says('My leg! Ouch!', 'leo-is/sad')],
@@ -458,7 +413,7 @@ export const MAGIC: Magic[] = [
     home: 'Play doctor with the teddy: "It hurts!" "Where does it hurt?" "My ear!" Know it before you need it.',
   },
   {
-    id: 'too', say: 'Can I play too?', pic: 'sticker/ball',
+    id: 'too', say: 'Can I play too?', when: 'they play without you', pic: 'sticker/ball',
     a: {
       bg: 'bg/playground', cast: [leo(), at('sam', 'kids/sam-happy', 58, 25, 97, { z: 5 }), at('zoe', 'kids/zoe-happy', 88, 25, 97, { z: 5 }), at('ball', 'sticker/ball', 64, 12, 66, { z: 6 })],
       before: [...hoot('Sam and Zoe have a ball!'), go('ball', { x: 82, secs: 0.5 }), go('ball', { x: 64, secs: 0.5 }), go('ball', { x: 82, secs: 0.5 })],
@@ -472,7 +427,7 @@ export const MAGIC: Magic[] = [
     home: 'The most useful sentence at any playground. Practise it with toys first: a car wants to play with the dolls.',
   },
   {
-    id: 'careful', say: 'Be careful!', pic: 'home/rock',
+    id: 'careful', say: 'Be careful!', when: 'something is dangerous', now: 'Oh no! Quick!', pic: 'film/tower',
     a: {
       bg: 'bg/street', cast: [leo(12, 'leo-is/scared', 23), at('rock', 'home/rock', 44, 16, 98), fr('hopper', 100), at('book', 'sticker/book', 90, 13, 80, { z: 6 })],
       before: [go('hopper', { x: 90, secs: 0.8 }, with_), go('book', { x: 80, secs: 0.8 }), ...tell('hopper', 'What a good book!'), go('hopper', { x: 64, secs: 13 }, with_), go('book', { x: 54, secs: 13 }, with_), ...says('Oh no! A big rock!', 'leo-is/scared')],
@@ -486,7 +441,7 @@ export const MAGIC: Magic[] = [
     home: 'Carry a very full glass of water, slowly. Let them warn you, and thank them.',
   },
   {
-    id: 'done', say: 'I am finished!', pic: 'leo-do/breakfast',
+    id: 'done', say: 'I am finished!', when: 'it is all done', pic: 'paint/flower-pink',
     a: {
       bg: 'bg/kitchen', cast: [leo(26, 'leo-do/breakfast', 34), fr('mum', 84, { flip: true }), off(at('ice', 'food/icecream', 60, 16, 76, { z: 6 }))],
       before: says('Mmm! Yum, yum!', 'leo-do/breakfast'),
@@ -500,7 +455,7 @@ export const MAGIC: Magic[] = [
     home: 'After dinner or in the bathroom, wait for the words before you take the plate or open the door.',
   },
   {
-    id: 'back', say: 'Give it back, please!', pic: 'home/shoe',
+    id: 'back', say: 'Give it back, please!', when: 'somebody takes your things', now: 'Somebody has your things!', pic: 'sticker/hat',
     a: {
       bg: 'bg/zoo', cast: [leo(14), at('shoe', 'home/shoe', 60, 15, 72, { z: 6 }), fr('momo', 74)],
       before: tell('momo', 'Hee hee! I have your shoe!', 'jump'),
@@ -514,7 +469,7 @@ export const MAGIC: Magic[] = [
     home: 'Be a cheeky monkey and take their cap. Give it back at once when they ask with words.',
   },
   {
-    id: 'how', say: 'How are you?', pic: 'people/kobi-stand',
+    id: 'how', say: 'How are you?', when: 'you meet a friend', pic: 'prop/phone',
     a: {
       bg: 'bg/street', cast: [leo(), off(fr('zoom', 72))],
       before: [show('zoom', 'top'), ...tell('zoom', 'Hello, Leo!', 'cheer')],
@@ -528,7 +483,7 @@ export const MAGIC: Magic[] = [
     home: 'Ask each other every evening. Answer with a real word: happy, tired, hungry, a little bit sad.',
   },
   {
-    id: 'say', say: 'Say it again, please!', pic: 'people/zib-talk',
+    id: 'say', say: 'Say it again, please!', when: 'you don’t hear it well', now: 'You did not hear it well!', pic: 'paint/fish-orange',
     a: {
       bg: 'bg/space', cast: [leo(16, 'leo-do/astronaut', 25), fr('zib', 80), ...hearts(3, 56)],
       before: tell('zib', 'Blip, blop, bloop, blip!'),
@@ -542,7 +497,7 @@ export const MAGIC: Magic[] = [
     home: 'Say something with your mouth full or very fast. This sentence keeps a talk alive when a word is missing.',
   },
   {
-    id: 'ready', say: 'Ready, steady, go!', pic: 'sticker/snail',
+    id: 'ready', say: 'Ready, steady, go!', when: 'you start a race', now: 'You start it!', pic: 'sticker/snail',
     a: {
       bg: 'bg/sports', cast: [leo(10), at('dog', 'do/dog', 56, 18, 76, { z: 3 }), at('bunny', 'sticker/bunny', 43, 15, 87, { z: 4 }), at('snail', 'sticker/snail', 30, 15, 98)],
       before: hoot('The big race! You start it, please!'),
@@ -556,7 +511,7 @@ export const MAGIC: Magic[] = [
     home: 'A race to the door, to the bath, to the car. They start it, every time.',
   },
   {
-    id: 'happened', say: 'What happened?', pic: 'food/egg',
+    id: 'happened', say: 'What happened?', when: 'something is wrong', pic: 'prop/vase',
     a: {
       bg: 'bg/kitchen', cast: [leo(), fr('pippo', 76), off(at('egg', 'food/egg', 74, 15, 60, { z: 7 }))],
       before: [show('egg', 'top'), sound('crack'), ...tell('pippo', 'Oh no! Oh no!', 'wow', 'wow')],
@@ -570,7 +525,7 @@ export const MAGIC: Magic[] = [
     home: 'Make something fall in the next room: "Oh no!" Then tell them the whole story, with your hands.',
   },
   {
-    id: 'read', say: 'Read to me, please!', pic: 'leo-do/read',
+    id: 'read', say: 'Read to me, please!', when: 'you want to hear a story', pic: 'leo-do/read',
     a: {
       bg: 'bg/livingroom', cast: [leo(18, 'leo-do/sit', 23), fr('nana'), at('book', 'sticker/book', 62, 18, 84), off(at('frog', 'sticker/frog', 46, 17, 84, { z: 6 }))],
       before: tell('nana', 'Look! I have a new book!'),
@@ -584,7 +539,7 @@ export const MAGIC: Magic[] = [
     home: 'Ten minutes with an English picture book do more than any app. Let them choose the same book again and again.',
   },
   {
-    id: 'why', say: 'Why?', pic: 'cure/umbrella',
+    id: 'why', say: 'Why?', when: 'you want to know more', pic: 'sticker/teddy',
     a: {
       bg: 'bg/pond', cast: [leo(), at('duck', 'sticker/duck', 50, 20, 96), at('umb', 'cure/umbrella', 50, 25, 72, { z: 5 }), fr('dilly'), off(at('rain', 'icon/rain', 50, 20, 30, { z: 8 }))],
       before: tell('dilly', 'Look! My duck has an umbrella!'),
@@ -598,7 +553,7 @@ export const MAGIC: Magic[] = [
     home: 'Answer three "Why?" in a row with "Because…". Then you ask three.',
   },
   {
-    id: 'worry', say: 'Don’t worry!', pic: 'prop/torch',
+    id: 'worry', say: 'Don’t worry!', when: 'somebody is scared', pic: 'people/gigi-wow',
     a: {
       bg: 'bg/bedroom', cast: [leo(), fr('tilly', 76, { art: 'people/tilly-wow', size: 24 }), off(at('torch', 'prop/torch', 40, 18, 82, { flip: true, z: 8 }))],
       before: [night, ...tell('tilly', 'Eek! It is so dark!', 'wow', 'wow')],
@@ -612,7 +567,7 @@ export const MAGIC: Magic[] = [
     home: 'The teddy is afraid of the dark. They look after him. Children who comfort others talk a lot.',
   },
   {
-    id: 'love', say: 'I love you!', pic: 'icon/heart',
+    id: 'love', say: 'I love you!', when: 'you love somebody', pic: 'icon/heart',
     a: {
       bg: 'bg/livingroom', cast: [leo(24, 'stand', 25), fr('mum', 76, { flip: true }), ...hearts(5, 50)],
       before: tell('mum', 'Come here, my big boy!'),
@@ -626,7 +581,7 @@ export const MAGIC: Magic[] = [
     home: 'You know what to do with this one.',
   },
   {
-    id: 'tomorrow', say: 'See you tomorrow!', pic: 'people/leo-wave',
+    id: 'tomorrow', say: 'See you tomorrow!', when: 'you go home', now: 'It is time to go home!', pic: 'people/leo-wave',
     a: {
       bg: 'bg/station', cast: [leo(12), at('train', 'train/engine', 48, 34, 78, { z: 3 }), fr('bruno')],
       before: tell('bruno', 'It is late! The train goes home now!'),
@@ -641,7 +596,7 @@ export const MAGIC: Magic[] = [
   },
   /* ---------- Days 41 to 50 ---------- */
   {
-    id: 'hungry', say: 'I am hungry!', pic: 'food/soup',
+    id: 'hungry', say: 'I am hungry!', when: 'your tummy is empty', pic: 'prop/marshmallow',
     a: {
       bg: 'bg/forest', cast: [leo(), fr('bruno'), off(at('soup', 'food/soup', 50, 23, 97))],
       before: says('Grrr! What was that? A lion? No! It is my tummy!'),
@@ -655,7 +610,7 @@ export const MAGIC: Magic[] = [
     home: 'Wait with the snack until the words come. Then ask back: "What do you want to eat?"',
   },
   {
-    id: 'idea', say: 'Good idea!', pic: 'icon/idea',
+    id: 'idea', say: 'Good idea!', when: 'you like somebody’s idea', now: 'You like that!', pic: 'icon/idea',
     a: {
       bg: 'bg/beach', cast: [leo(), fr('hetty'), off(at('drops', 'icon/drops', 52, 26, 90))],
       before: tell('hetty', 'It is so hot! Let’s jump into the water!'),
@@ -669,7 +624,7 @@ export const MAGIC: Magic[] = [
     home: 'Suggest two things: a bad one ("Let’s eat the soap!") and a good one. He may only say it to the good one.',
   },
   {
-    id: 'try', say: 'Let me try!', pic: 'leo-do/nose',
+    id: 'try', say: 'Let me try!', when: 'you want to do it, too', pic: 'sticker/lamp',
     a: {
       bg: 'bg/circus', cast: [leo(18, 'stand', 25), fr('taro')],
       before: tell('taro', 'Look! I can stand on one leg, with a ball on my nose!'),
@@ -683,7 +638,7 @@ export const MAGIC: Magic[] = [
     home: 'Do something very slowly: open a bottle, peel a banana. When he says it, let him, even if it takes long.',
   },
   {
-    id: 'minute', say: 'Just a minute!', pic: 'train/clock',
+    id: 'minute', say: 'Just a minute!', when: 'you are not ready', pic: 'train/clock',
     a: {
       bg: 'bg/bedroom', cast: [leo(18, 'leo-do/dress', 25), fr('mum', 84, { flip: true }), off(at('shoe', 'home/shoe', 18, 10, 42, { z: 9 }))],
       before: tell('mum', 'Leo! Come, please! We are late!'),
@@ -697,7 +652,7 @@ export const MAGIC: Magic[] = [
     home: 'Children hear this all day long. Now he may say it too. When he does, really wait for him.',
   },
   {
-    id: 'show', say: 'Show me, please!', pic: 'sticker/ladybird',
+    id: 'show', say: 'Show me, please!', when: 'you want to see something', now: 'You want to see it!', pic: 'paint/ball-red',
     a: {
       bg: 'bg/playground', cast: [leo(), fr('tilly', 78), off(at('bug', 'sticker/ladybird', 60, 14, 74, { z: 7 }))],
       before: tell('tilly', 'I have something in my hand! It is a secret!'),
@@ -711,7 +666,7 @@ export const MAGIC: Magic[] = [
     home: 'Hide something small in your hand and look very happy. Then wait.',
   },
   {
-    id: 'mine', say: 'That is mine!', pic: 'sticker/ball',
+    id: 'mine', say: 'That is mine!', when: 'something is yours', now: 'It is yours!', pic: 'paint/hat-red',
     a: {
       bg: 'bg/park', cast: [leo(), at('dog', 'sticker/dog', 74, 26, 97, { flip: true }), at('ball', 'sticker/ball', 58, 14, 97, { z: 6 })],
       before: it('dog', 'bear', 'Woof! What a nice ball!'),
@@ -725,7 +680,7 @@ export const MAGIC: Magic[] = [
     home: 'Drink from his cup "by mistake". He says it, you say sorry. Better than pulling and crying, also with other children.',
   },
   {
-    id: 'understand', say: 'I don’t understand!', pic: 'owl/think',
+    id: 'understand', say: 'I don’t understand!', when: 'somebody talks too fast', now: 'That was too fast!', pic: 'owl/think',
     a: {
       bg: 'bg/reef', cast: [leo(), fr('otto')],
       before: tell('otto', 'Blub, blub, blubbedi, blub?'),
@@ -739,7 +694,7 @@ export const MAGIC: Magic[] = [
     home: 'Explain something in a much too difficult way, on purpose. A child who dares to say this learns faster at school.',
   },
   {
-    id: 'guess', say: 'Guess what!', pic: 'icon/star',
+    id: 'guess', say: 'Guess what!', when: 'you have big news', pic: 'sticker/mouse',
     a: {
       bg: 'bg/garden', cast: [leo(), fr('mia', 80), off(at('dog', 'sticker/dog', 46, 22, 97))],
       before: says('I have news! Big, big news!', 'jump', 'stand'),
@@ -753,7 +708,7 @@ export const MAGIC: Magic[] = [
     home: 'Begin one piece of news every evening with these words. Then it is his turn.',
   },
   {
-    id: 'hurry', say: 'Hurry up!', pic: 'sticker/bus',
+    id: 'hurry', say: 'Hurry up!', when: 'somebody is too slow', pic: 'people/zippy-stand',
     a: {
       bg: 'bg/busstop', cast: [leo(12), at('bus', 'sticker/bus', 44, 32, 92, { z: 3 }), fr('toto', 104)],
       before: [...says('The bus is here! Where is Toto?'), go('toto', { x: 90, secs: 1.5 }), ...tell('toto', 'I am coming! One step! Two steps!')],
@@ -767,7 +722,7 @@ export const MAGIC: Magic[] = [
     home: 'Be a snail on the way to the bath. He is the coach.',
   },
   {
-    id: 'well', say: 'Well done!', pic: 'prop/medal',
+    id: 'well', say: 'Well done!', when: 'somebody does something great', now: 'That was great!', pic: 'prop/medal',
     a: {
       bg: 'bg/sports', cast: [leo(), fr('ollie', 74), off(at('medal', 'prop/medal', 50, 18, 80))],
       before: tell('ollie', 'Look! I can jump over the big rock! Hop!', 'cheer'),
@@ -782,7 +737,7 @@ export const MAGIC: Magic[] = [
   },
   /* ---------- Days 51 to 60 ---------- */
   {
-    id: 'cold', say: 'I am cold!', pic: 'leo-is/cold',
+    id: 'cold', say: 'I am cold!', when: 'you are not warm', now: 'Brrr! You are not warm!', pic: 'leo-is/cold',
     a: {
       bg: 'bg/snow', cast: [leo(18, 'leo-is/cold', 25), fr('pingo'), off(at('blanket', 'cure/blanket', 50, 24, 97))],
       before: tell('pingo', 'What a beautiful, warm day! Do you want an ice cream?', 'cheer'),
@@ -796,7 +751,7 @@ export const MAGIC: Magic[] = [
     home: 'Open the fridge together and stand in front of it. Only when he says it does the door close, and he gets a hug.',
   },
   {
-    id: 'first', say: 'You first!', pic: 'icon/you',
+    id: 'first', say: 'You first!', when: 'you don’t want to start', pic: 'icon/you',
     a: {
       bg: 'bg/playground', cast: [leo(), fr('tilly')],
       before: tell('tilly', 'Look at the big slide! It is so high! Who goes down?'),
@@ -810,7 +765,7 @@ export const MAGIC: Magic[] = [
     home: 'At every door today: stand still, bow, and wait. When he says it, go through like a king.',
   },
   {
-    id: 'bless', say: 'Bless you!', pic: 'people/ella-wow',
+    id: 'bless', say: 'Bless you!', when: 'somebody sneezes', pic: 'people/puffy-wow',
     a: {
       bg: 'bg/desert', cast: [leo(20), fr('ella')],
       before: tell('ella', 'My long nose! It tickles! Ah! Ah! Ah! Tschoo!', 'wow'),
@@ -824,7 +779,7 @@ export const MAGIC: Magic[] = [
     home: 'Sneeze like an elephant, a mouse and a lion. After every sneeze he says it, and you say: "Thank you!"',
   },
   {
-    id: 'made', say: 'Look what I made!', pic: 'prop/snowman',
+    id: 'made', say: 'Look what I made!', when: 'you made something nice', pic: 'paint/house-red',
     a: {
       bg: 'bg/snow', cast: [leo(18, 'leo-do/snowman', 27), fr('zuri'), off(at('snowman', 'prop/snowman', 52, 28, 97))],
       before: tell('zuri', 'Brrr! What are you doing there in the snow?'),
@@ -838,7 +793,7 @@ export const MAGIC: Magic[] = [
     home: 'Hang up one picture or keep one tower today. He shows it to everybody who comes in, with these words.',
   },
   {
-    id: 'accident', say: 'It was an accident!', pic: 'film/milk2',
+    id: 'accident', say: 'It was an accident!', when: 'you did not want that', now: 'Oops! You did not want that!', pic: 'film/milk2',
     a: {
       bg: 'bg/kitchen', cast: [leo(), fr('mum'), at('milk', 'film/milk2', 50, 24, 97), off(at('luna', 'people/luna-stand', 34, 20, 97))],
       before: tell('mum', 'Oh! The milk! What happened here?'),
@@ -852,7 +807,7 @@ export const MAGIC: Magic[] = [
     home: 'Things fall down every day. First you say it yourself: "Oops! It was an accident!" Then you clean it together.',
   },
   {
-    id: 'later', say: 'See you later!', pic: 'people/coco-cheer',
+    id: 'later', say: 'See you later!', when: 'it is time for goodbye', pic: 'people/coco-cheer',
     a: {
       bg: 'bg/lake', cast: [leo(), fr('coco')],
       before: tell('coco', 'I must go home! My bath is ready!'),
@@ -866,7 +821,7 @@ export const MAGIC: Magic[] = [
     home: 'The rhyme is for every goodbye: "See you later, alligator!" "In a while, crocodile!"',
   },
   {
-    id: 'course', say: 'Of course!', pic: 'icon/yes',
+    id: 'course', say: 'Of course!', when: 'a friend asks for something', pic: 'icon/yes',
     a: {
       bg: 'bg/garden', cast: [leo(), fr('lolly'), at('cookies', 'food/cookies', 48, 20, 97), ...many(3, (i) => off(at(`bunny${i}`, 'sticker/bunny', 38 + i * 12, 13, 97, { z: 7 })))],
       before: tell('lolly', 'Mmm! Cookies! Can I have one, please?'),
@@ -880,7 +835,7 @@ export const MAGIC: Magic[] = [
     home: 'Ask him for small favours all day: "Can you bring me the spoon, please?" He answers like a gentleman.',
   },
   {
-    id: 'favourite', say: 'This is my favourite!', pic: 'sticker/teddy',
+    id: 'favourite', say: 'This is my favourite!', when: 'you love one thing the most', pic: 'paint/shirt-blue',
     a: {
       bg: 'bg/classroom', cast: [leo(), fr('rosie'), at('car', 'sticker/car', 40, 13, 97), at('train', 'sticker/train', 54, 14, 97), at('teddy', 'sticker/teddy', 67, 15, 97)],
       before: tell('rosie', 'So many toys! Tell us! Which one do you love?'),
@@ -894,7 +849,7 @@ export const MAGIC: Magic[] = [
     home: 'Before going to sleep: his favourite toy, your favourite song, his favourite moment of the day.',
   },
   {
-    id: 'called', say: 'What is this called?', pic: 'icon/what',
+    id: 'called', say: 'What is this called?', when: 'you don’t know the word', pic: 'museum/egg',
     a: {
       bg: 'bg/farm', cast: [leo(), fr('nana'), off(at('tree', 'food/broccoli', 50, 20, 97))],
       before: [...tell('nana', 'I have something from my garden! Look!'), show('tree')],
@@ -908,7 +863,7 @@ export const MAGIC: Magic[] = [
     home: 'His most important question of all: with it he learns new words by himself, wherever he is. Answer it every time.',
   },
   {
-    id: 'sleep', say: 'Sleep well!', pic: 'icon/night',
+    id: 'sleep', say: 'Sleep well!', when: 'somebody goes to bed', pic: 'icon/night',
     a: {
       bg: 'bg/nighttent', cast: [leo(), fr('bruno')],
       before: tell('bruno', 'Yaaawn! Winter is coming! I will sleep until spring!'),
@@ -923,20 +878,62 @@ export const MAGIC: Magic[] = [
   },
 ];
 
+/** in the order of the days: the first one belongs to Day 1 */
+export const MAGIC: Magic[] = Object.keys(TODAY).map((id) => WORDS.find((m) => m.id === id)!);
 export const magicById = (id: string) => MAGIC.find((m) => m.id === id);
-export const wordsOf = (m: Magic, which: 'a' | 'b') => m[which].say ?? m.say;
+/** the magic words of a day */
+export const magicOf = (n: number): Magic | undefined => MAGIC[n - 1];
+export const dayOf = (m: Magic) => MAGIC.indexOf(m) + 1;
 
-/** one situation as a little scene: what happens before, his words, what they do */
-export function spellStory(m: Magic, which: 'a' | 'b', how: 'new' | 'now' | 'again'): SceneStory {
-  const s = m[which];
-  return { title: m.say, bg: s.bg, cast: LEO_MUM, actors: s.cast, beats: [...s.before, { do: 'spell', id: m.id, text: wordsOf(m, which), how }, ...s.after] };
+/** `day`: the scene of its lesson; `a`, `b`: the same words in another place */
+export type Which = 'day' | 'a' | 'b';
+const sceneOf = (m: Magic, which: Which): Spell => (which === 'day' ? TODAY[m.id] : m[which]);
+
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+/** the first time he hears when people say it, and Leo says it: "When you need help, say:" */
+export const whenLine = (m: Magic) => `When ${m.when}, say:`;
+/** then it is his turn: "You need help! What do you say?" */
+export const nowLine = (m: Magic) => `${m.now ?? `${cap(m.when)}!`} What do you say?`;
+
+/**
+ * The words as a little scene: Hoot says what comes, something happens, he says his words, and they make something happen.
+ * new: in their lesson. First Leo says them before him, then something else happens in the same place, and he has to know them.
+ * again: does he remember them on a later day? play: he tapped the picture on the start page.
+ */
+export function spellStory(m: Magic, which: Which, how: 'new' | 'again' | 'play'): SceneStory {
+  const s = sceneOf(m, which), text = s.say ?? m.say, then = which === 'day' && how !== 'again' ? TODAY[m.id].then : undefined;
+  return {
+    title: m.say, bg: s.bg, cast: LEO_MUM, actors: s.cast,
+    spell: { text, when: m.when, first: how === 'new', aloud: how === 'play' },
+    beats: [
+      ...(how === 'play' ? [] : hoot(SPELL[how])),
+      ...s.before, { do: 'spell', id: m.id, text, how: how === 'play' ? 'now' : how, ask: how === 'new' ? whenLine(m) : nowLine(m) }, ...s.after,
+      ...(then ? [{ do: 'watch' } as Beat, ...then.before, { do: 'spell', id: m.id, text, how: 'now', ask: nowLine(m) } as Beat, ...then.after] : []),
+    ],
+  };
 }
 
-/* ---------- which one is next, and which ones come back ---------- */
+/* ---------- which ones come back, and where ---------- */
 type Known = Record<string, { n: number; at: number }>;
+/** family and everyday places are never new for him */
+const HOME = ['mum', 'dad', 'nana', 'gpa', 'park', 'kitchen', 'livingroom', 'bedroom', 'garden', 'street', 'playground', 'classroom'];
+const inside = (s: Spell) => [s.bg.split('/')[1], ...s.cast.filter((x) => x.art.startsWith('people/')).map((x) => x.art.slice(7).split('-')[0])].filter((x) => x !== 'leo' && !HOME.includes(x));
+/** the day on which he goes to a place or meets somebody for the first time */
+const FIRST: Record<string, number> = {};
+MAGIC.forEach((m, i) => inside(TODAY[m.id]).forEach((x) => { FIRST[x] ??= i + 1; }));
+/** the scenes that he can understand on day `n`: nobody and no place in them is new for him */
+export function placesOf(m: Magic, n: number): Which[] {
+  const other = (['a', 'b'] as const).filter((w) => m[w].bg !== TODAY[m.id].bg && inside(m[w]).every((x) => (FIRST[x] ?? 99) < n));
+  return dayOf(m) < n ? ['day', ...other] : other;
+}
+/** where they come back on day `n`: the first time in the scene he knows, then somewhere else */
+export function placeOf(m: Magic, known: Known, n: number): Which | undefined {
+  const all = placesOf(m, n), other = all.filter((w) => w !== 'day');
+  if (all[0] === 'day' && (!known[m.id]?.n || !other.length)) return 'day';
+  return other[Math.floor(Math.random() * other.length)];
+}
 /** days until he is asked again: every time he remembers it, the break gets longer */
 const BREAK = [0.5, 2, 5, 10, 20, 40];
-export const nextMagic = (known: Known) => MAGIC.find((m) => !known[m.id]);
 /** the ones that wait the longest for their turn come first */
 export function dueMagic(known: Known, now = Date.now()): Magic[] {
   const due = (m: Magic) => (now - known[m.id].at) / 864e5 / BREAK[Math.min(known[m.id].n, BREAK.length - 1)];
@@ -945,11 +942,14 @@ export function dueMagic(known: Known, now = Date.now()): Magic[] {
 
 /** every line that is spoken in these scenes, for scripts/voice.ts */
 export function magicLines(): [string, Voice][] {
-  const out: [string, Voice][] = Object.values(SPELL).flat().map((t) => [t, 'hoot']);
-  for (const m of MAGIC) for (const w of ['a', 'b'] as const) {
-    for (const b of spellStory(m, w, 'new').beats) {
-      if (b.do === 'say' && b.text) out.push([b.text, b.voice]);
-      if (b.do === 'spell') out.push([b.text, 'kid']);
+  const out: [string, Voice][] = Object.values(SPELL).map((t) => [t, 'hoot']);
+  for (const m of MAGIC) {
+    out.push([whenLine(m), 'hoot'], [nowLine(m), 'hoot']);
+    for (const w of ['day', 'a', 'b'] as const) {
+      for (const b of spellStory(m, w, 'new').beats) {
+        if (b.do === 'say' && b.text) out.push([b.text, b.voice]);
+        if (b.do === 'spell') out.push([b.text, 'kid']);
+      }
     }
   }
   return out;

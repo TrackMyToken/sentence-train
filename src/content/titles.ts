@@ -1,3 +1,4 @@
+import { SPELL } from './lines';
 import { MORE, isMore } from './more';
 import { MOVES, flowOf } from './moves';
 import type { Day, Episode } from './types';
@@ -34,10 +35,10 @@ const TITLE: Partial<Record<Episode, string>> = {
   bus: 'Get on the bus!',
   fish: 'Catch the right fish!',
   missing: 'What is missing?',
-  chat: 'Chat time!',
+  chat: 'Talk with your friend!',
   pop: 'Pop the balloon!',
 };
-export const EXTRA = { friend: 'A friend is here!', visit: 'Let’s talk!', again: 'Let’s practise these again!', magic: 'Magic words!', remember: 'Do you remember this?' };
+export const EXTRA = { friend: 'A friend is here!', visit: 'Let’s talk!', again: 'Let’s practise these again!', magic: 'Magic words!', recall: SPELL.again, remember: 'Do you remember this?' };
 
 export function titleOf(e: Episode, day: Day): string {
   if (e === 'move') return MOVES[day.id].name;

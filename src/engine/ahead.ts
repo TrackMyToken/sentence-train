@@ -1,10 +1,11 @@
 import { art, clips } from 'virtual:files';
+import { ideasOf } from '../content/build';
 import { gameLines } from '../content/games';
 import { CHEER, L, PRAISE, SPELL } from '../content/lines';
 import { moreLines } from '../content/more';
 import { MOVES, moveLines } from '../content/moves';
 import { practiceLines } from '../content/practice';
-import type { Day } from '../content/types';
+import type { Day, Turn } from '../content/types';
 import { artUrl } from '../ui/kit';
 import { clipKey, clipUrl } from './audio';
 import { keep } from './keep';
@@ -23,9 +24,10 @@ function filesOf(piece: unknown): string[] {
     if (typeof x === 'string') { (x.includes('/') ? pics : texts).add(x); return; }
     if (!x || typeof x !== 'object' || seen.has(x)) return;
     seen.add(x);
-    const o = x as { words?: { t: string }[]; end?: string; voice?: unknown };
+    const o = x as { words?: { t: string }[]; end?: string; voice?: unknown; ideas?: unknown; hint?: unknown };
     if (Array.isArray(o.words) && o.end !== undefined) texts.add(o.words.map((w) => w.t).join(' ') + o.end);
     if (typeof o.voice === 'string') voices.add(o.voice);
+    if (Array.isArray(o.ideas) && typeof o.hint === 'string') walk(ideasOf({ hint: o.hint, ideas: o.ideas as Turn['ideas'] }));
     Object.values(x).forEach(walk);
   };
   walk(piece);

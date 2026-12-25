@@ -1,4 +1,4 @@
-import { S, text } from './build';
+import { S, ideasOf, text } from './build';
 import { NUM } from './games';
 import { H, K, both, by, rnd, shuffle, single, stop, type Game } from './special';
 import type { Call, Episode, Sentence, Voice } from './types';
@@ -70,21 +70,30 @@ const guests = Object.keys(MONSTERS);
 
 /* ---------- Day 45: who is on the telephone ---------- */
 export const CALLS: Call[] = [
-  { who: 'people/jojo', voice: 'genie', hello: 'Hello! It is me, Jojo! I am in my lamp!', turn: { q: 'What do you want to do today?', art: 'sticker/lamp', hint: 'I want to play football!', re: 'Abracadabra! Look behind you! A ball!' }, bye: 'Bye-bye! My lamp is hot!' },
-  { who: 'people/gogo', voice: 'gorilla', hello: 'Hello. It is me, Gogo. I am so bored.', turn: { q: 'What can we do? Do you have an idea?', art: 'icon/idea', hint: 'Let’s make a cake!', re: 'A cake! Yes! Great idea!' }, bye: 'Bye! I must eat now! I mean, cook!' },
-  { who: 'people/muffin', voice: 'monster', hello: 'Hello! It is me, Muffin! I am looking for my sock!', turn: { q: 'Do you have my sock?', art: 'wash/sock', hint: 'No, I don’t! Sorry!', re: 'Oh! Look! It is on my foot!' }, bye: 'Bye! Sleep well!' },
-  { who: 'people/rudi', voice: 'rooster', hello: 'Cock-a-doodle-doo! It is me, Rudi!', turn: { q: 'What do you do every morning?', art: 'icon/morning', hint: 'Every morning, I brush my teeth!', re: 'Great! I have no teeth! I only have a beak!' }, bye: 'Good night! I mean, good morning! Bye!' },
-  { who: 'people/momo', voice: 'monkey', hello: 'Hello! It is me, Momo! I have six bananas!', turn: { q: 'Do you want a banana?', art: 'sticker/banana', hint: 'Yes, please! Thank you!', re: 'Oops! They are all in my tummy! Sorry!' }, bye: 'Bye! Bananas for everybody!' },
+  { who: 'people/jojo', voice: 'genie', hello: 'Hello! It is me, Jojo! I am in my lamp!', turn: { q: 'What do you want to do today?', art: 'sticker/lamp', hint: 'I want to play football!', re: 'Abracadabra! Look behind you! Surprise!',
+    ideas: ['leo-do/kick', 'leo-do/swim I want to swim!', 'leo-do/icecream I want to eat ice cream!'] }, bye: 'Bye-bye! My lamp is hot!' },
+  { who: 'people/gogo', voice: 'gorilla', hello: 'Hello. It is me, Gogo. I am so bored.', turn: { q: 'What can we do? Do you have an idea?', art: 'icon/idea', hint: 'Let’s make a cake!', re: 'Yes! Great idea! Come to my house!',
+    ideas: ['leo-do/mix', 'leo-do/dance Let’s dance!', 'leo-do/hide Let’s play hide and seek!'] }, bye: 'Bye! I must eat now! I mean, cook!' },
+  { who: 'people/muffin', voice: 'monster', hello: 'Hello! It is me, Muffin! I am looking for my sock!', turn: { q: 'Do you have my sock?', art: 'wash/sock', hint: 'No, I don’t! Sorry!', re: 'Oh! Look! It is on my foot!',
+    ideas: ['no:wash/sock', 'duo:wash/sock|wash/sock Yes, I do! I have two socks!', 'duo:wash/sock|home/bed Look under the bed!'] }, bye: 'Bye! Sleep well!' },
+  { who: 'people/rudi', voice: 'rooster', hello: 'Cock-a-doodle-doo! It is me, Rudi!', turn: { q: 'What do you do every morning?', art: 'icon/morning', hint: 'Every morning, I brush my teeth!', re: 'Great! And I shout cock-a-doodle-doo!',
+    ideas: ['leo-do/brush', 'leo-do/breakfast Every morning, I eat my breakfast!', 'leo-do/dress Every morning, I get dressed!'] }, bye: 'Good night! I mean, good morning! Bye!' },
+  { who: 'people/momo', voice: 'monkey', hello: 'Hello! It is me, Momo! I have six bananas!', turn: { q: 'Do you want a banana?', art: 'sticker/banana', hint: 'Yes, please! Thank you!', re: 'Oops! They are all in my tummy! Sorry!',
+    ideas: ['sticker/banana', 'no:sticker/banana No, thank you!', 'many:2|sticker/banana Yes! Two bananas, please!'] }, bye: 'Bye! Bananas for everybody!' },
 ];
 export const DIALS: (Call & { name: string; number: number[] })[] = [
-  { name: 'Grandpa', number: [3, 1, 2], who: 'people/gpa', voice: 'grandpa', hello: 'Hello, hello! Who is it?', turn: { q: 'And how are you today?', art: 'people/gpa-laugh', hint: 'I am fine, thank you! And you?', re: 'I am great! I am sitting in my big chair!' }, bye: 'Bye-bye, my friend! Call again!' },
-  { name: 'Nana', number: [5, 2, 4], who: 'people/nana', voice: 'nana', hello: 'Hello, my dear! Who is it?', turn: { q: 'What did you eat today?', art: 'food/soup', hint: 'I ate soup and an apple!', re: 'Mmm! Very good! I made cookies for you!' }, bye: 'Bye, my dear! A big kiss!' },
-  { name: 'Mia', number: [1, 4, 3], who: 'people/mia', voice: 'girl', hello: 'Hi! Who is it?', turn: { q: 'What are you doing now?', art: 'icon/ask', hint: 'I am talking to you!', re: 'Ha ha! Me too!' }, bye: 'Bye! See you in the park!' },
+  { name: 'Grandpa', number: [3, 1, 2], who: 'people/gpa', voice: 'grandpa', hello: 'Hello, hello! Who is it?', turn: { q: 'And how are you today?', art: 'people/gpa-laugh', hint: 'I am fine, thank you! And you?', re: 'I am great! I am sitting in my big chair!',
+    ideas: ['leo-is/happy', 'leo-is/tired I am tired, Grandpa! And you?', 'leo-is/laugh I am very happy! And you?'] }, bye: 'Bye-bye, my friend! Call again!' },
+  { name: 'Nana', number: [5, 2, 4], who: 'people/nana', voice: 'nana', hello: 'Hello, my dear! Who is it?', turn: { q: 'What did you eat today?', art: 'food/soup', hint: 'I ate soup and an apple!', re: 'Mmm! Very good! I made cookies for you!',
+    ideas: ['duo:food/soup|sticker/apple', 'duo:food/bread|food/egg I ate bread and an egg!', 'sticker/banana I ate a banana!'] }, bye: 'Bye, my dear! A big kiss!' },
+  { name: 'Mia', number: [1, 4, 3], who: 'people/mia', voice: 'girl', hello: 'Hi! Who is it?', turn: { q: 'What are you doing now?', art: 'icon/ask', hint: 'I am talking to you!', re: 'Ha ha! Me too!',
+    ideas: ['now:prop/phone', 'now:leo-do/sit I am sitting on a chair!', 'now:leo-do/play I am playing a game!'] }, bye: 'Bye! See you in the park!' },
 ];
 /** always the last call */
-export const DINNER: Call = { who: 'people/mum', voice: 'mum', hello: 'Hello, my darling! It is Mum!', turn: { q: 'Dinner is ready! Are you coming?', art: 'food/soup', hint: 'Okay, Mum! I am coming!', re: 'Good! And bring your friend with the eight arms!' }, bye: 'See you soon!' };
+export const DINNER: Call = { who: 'people/mum', voice: 'mum', hello: 'Hello, my darling! It is Mum!', turn: { q: 'Dinner is ready! Are you coming?', art: 'food/soup', hint: 'Okay, Mum! I am coming!', re: 'Good! And bring your friend with the eight arms!',
+    ideas: ['leo-do/run', 'leo-do/wash Yes, Mum! I wash my hands!', 'food/soup Yes, Mum! I am hungry!'] }, bye: 'See you soon!' };
 export const HELLO = 'Hello! It is me, Leo!';
-const callLines = (c: Call): [string, Voice][] => [...by([c.hello, c.turn.q, c.turn.re, c.bye], c.voice), [c.turn.hint, 'kid']];
+const callLines = (c: Call): [string, Voice][] => [...by([c.hello, c.turn.q, c.turn.re, c.bye], c.voice), ...ideasOf(c.turn).map((x): [string, Voice] => [x.text, 'kid'])];
 const dialLine = (x: (typeof DIALS)[number]) => `Call ${x.name}!`;
 
 export type Together = Extract<Episode, 'wish' | 'ideas' | 'hotel' | 'clock' | 'phone' | 'scope' | 'guess' | 'drop' | 'contest' | 'crown'>;
@@ -239,7 +248,7 @@ export const LSAY = {
   guessSure: 'Really? Look again!',
   guessMore: 'Oh! Tell me more!',
   guessEnd: 'Hooray! You can tell it so well!',
-  drop: 'I bring everything back! Say drop, when I am over the right one!',
+  drop: 'I bring everything back! Tap, when I am over the right one!',
   dropMiss: 'That is not mine!',
   dropNext: 'And the next one!',
   dropTell: 'There is something in my nest! Whose is it?',

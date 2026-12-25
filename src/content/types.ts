@@ -89,9 +89,11 @@ export type Beat =
   /**
    * Magic words: he says them, and his voice makes the next beats happen.
    * new: Leo says them first; now: he says them again in another situation; again: he remembers them on a later day.
-   * `show`: what stands on the card when everybody says something else ("I am …!")
+   * `ask`: what Hoot says when it is time for them. `show`: what stands on the card when everybody says something else ("I am …!")
    */
-  | { do: 'spell'; id: string; text: string; how: 'new' | 'now' | 'again'; show?: string }
+  | { do: 'spell'; id: string; text: string; how: 'new' | 'now' | 'again'; ask: string; show?: string }
+  /** magic words: his words have worked, and now something new happens in the same place */
+  | { do: 'watch' }
   | { do: 'show'; who: string; from?: 'left' | 'right' | 'top' | 'pop'; motion?: MotionName }
   | { do: 'hide'; who: string }
   /** a speech bubble over an actor; sentences light up word by word */
@@ -106,7 +108,7 @@ export type Beat =
   /** someone asks the child to tap a thing in the picture */
   | { do: 'find'; who: string; voice: Voice; prompt: string; target: string; s: Sentence; card: string }
   /** the child puts the words in order in a character's speech bubble */
-  | { do: 'build'; who: string; voice: Voice; s: Sentence; card: string }
+  | { do: 'build'; who: string; voice: Voice; s: Sentence; card: string; ask: string }
   /** a character says something (maybe silly); the child judges it */
   | { do: 'judge'; who: string; voice: Voice; said: Sentence; truth: Sentence; card: string; judge: string; fix: string; right: string; again: string }
   /** a character says it, the child repeats, then both together */
@@ -153,7 +155,8 @@ export type GameData =
   /** a sentence with a hole: pick the missing little word, and the rocket gets fuel */
   | { g: 'blank'; rounds: { s: Sentence; card: string; art: string; said: string; prep: Prep; preps: Prep[] }[] }
   /** a real conversation: open questions, any answer is right */
-  | { g: 'chat'; turns: Turn[] }
+  /** `intro` hello and how many questions; `leo`: Leo answers the first question before him, and then "And you?" */
+  | { g: 'chat'; turns: Turn[]; name: string; intro: string; you: string; bye: string; leo?: boolean }
   /** count things into the basket one by one, then say "done" */
   | { g: 'count'; rounds: { s: Sentence; card: string; say: string; n: number; art: string }[] }
   /** the toy machine: choose a size and a colour; without an answer the child makes what he likes */
@@ -222,7 +225,7 @@ export type GameData =
   /** past the sleeping giant: whisper every rule; at the end he may shout */
   | { g: 'whisper'; rounds: Stop[] }
   /** he makes the weather with his hands and his breath; then he tells what he does in it */
-  | { g: 'weather'; rounds: (Stop & { sky: Sky; wish: string })[]; asks: { sky: Sky; q: string; hint: Sentence }[] }
+  | { g: 'weather'; rounds: (Stop & { sky: Sky; wish: string })[]; asks: { sky: Sky; q: string; hint: string; ideas: Turn['ideas'] }[] }
   /** turn two wheels until they show the sentence, and the stone door opens */
   | { g: 'lock'; rounds: { s: Sentence; card: string; wheels: { arts: string[]; right: number }[]; behind: { art: string; voice: Voice; says: string } }[]; last: Sentence }
   /** ask everybody, look with the magnifying glass, find out who it was */
@@ -255,7 +258,9 @@ export interface Reply { who: string; voice: Voice; say: string; pic?: string; r
 /** why = what is wrong; cure = the thing that helps; give = what the doctor says; thanks = what the patient says then */
 export interface Patient { who: string; voice: Voice; why: string; cure: string; give: string; thanks: string }
 /** q = the host asks, art = something to look at, hint = how Leo would answer, re = what the host says then */
-export interface Turn { q: string; art: string; hint: string; re: string }
+/** a question that he answers in his own words. `ideas`: three pictures of what he could say: the picture of `hint`, and two more answers ("picture words") */
+export interface Turn { q: string; art: string; hint: string; re: string; ideas: [string, string, string] }
+export interface Idea { art: string; text: string }
 export type Size = 'big' | 'small';
 export interface Furniture { art: string; preps: Prep[] }
 export interface Kid { name: string; art: string }
@@ -283,6 +288,8 @@ export interface SceneStory {
   beats: Beat[];
   /** pictures that only the code of a game knows, so that the phone can fetch them ahead */
   pics?: string[];
+  /** a scene with magic words: the words, and when people say them. `first`: he does not know them yet; `aloud`: the card says them at the beginning */
+  spell?: { text: string; when: string; first?: boolean; aloud?: boolean };
 }
 
 /** who plays which part in a world's scenes */

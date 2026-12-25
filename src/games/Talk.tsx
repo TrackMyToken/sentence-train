@@ -1,5 +1,5 @@
-import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { playVoice, sfx, stop as hush } from '../engine/audio';
 import { deaf, letGo, listen, type EarCtl } from '../engine/mic';
 import { wait } from '../ui/kit';
@@ -39,15 +39,33 @@ export function EarView({ ear, level }: { ear: Ear; level: number }) {
   );
 }
 
-/** the card with the magic words; the wand moves with his voice */
-export function SpellCard({ text, ear, level }: { text: string; ear: Ear; level: number }) {
+/** where a magic words scene is: he watches, he hears the words, he says them, and they work */
+export type Deed = 'watch' | 'hear' | 'say' | 'magic';
+const WAY: [string, string][] = [['👂', 'Listen'], ['🗣️', 'Say it'], ['✨', 'Magic!']];
+
+/**
+ * Under a magic words scene. Three pictures show the way: listen, say it, and it works. The card with the words says them
+ * when he taps it, the wand moves with his voice, and when he has said them, the card flies up into the picture.
+ */
+export function SpellPanel({ deed, card, when, ear, level, onCard }: { deed: Deed; card: string; when?: string; ear: Ear; level: number; onCard: () => void }) {
+  const at = deed === 'say' ? 1 : deed === 'magic' ? 2 : 0;
   return (
     <div className="spells9">
-      <div className="spell9">
-        <motion.span animate={{ rotate: ear === 'listen' ? -10 + level * 60 : -10, scale: 1 + level * 0.5 }} transition={{ duration: 0.12 }}>🪄</motion.span>
-        <b>{text}</b>
+      <div className="way9" aria-hidden>
+        {WAY.map(([icon, name], i) => <span key={name} className={i === at ? 'on' : i < at ? 'was' : ''}><i>{icon}</i>{name}</span>)}
       </div>
-      {ear && <EarView ear={ear} level={level} />}
+      <AnimatePresence>
+        {card && (
+          <motion.button key={card} className="spell9" aria-label={`Hear: ${card}`} onClick={onCard} whileTap={{ scale: 0.95 }}
+            initial={{ scale: 0.3, opacity: 0, y: 30 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ y: '-52vw', scale: 0.35, rotate: 14, opacity: [1, 1, 0] }} transition={{ duration: 0.45, ease: 'easeOut' }}>
+            {when && <small>When {when}:</small>}
+            <motion.span animate={{ rotate: ear === 'listen' ? -10 + level * 60 : -10, scale: 1 + level * 0.5 }} transition={{ duration: 0.12 }}>🪄</motion.span>
+            <b>{card}</b>
+            <i>🔊</i>
+          </motion.button>
+        )}
+      </AnimatePresence>
+      {ear ? <EarView ear={ear} level={level} /> : <span className="hint">{deed === 'watch' ? '👀 Watch and listen' : deed === 'magic' ? 'Your words did it!' : ''}</span>}
     </div>
   );
 }
@@ -56,8 +74,9 @@ export function SpellCard({ text, ear, level }: { text: string; ear: Ear; level:
  * The microphone for free talk. It starts by itself as soon as it is his turn, and ends when he is quiet;
  * a tap starts it again or ends it early. `onSaid` gets the recording, if there is one.
  * `help`: when nothing comes, Leo shows it once, and then the phone listens again.
+ * `rest`: what stands there while somebody else talks.
  */
-export function Mic({ onSaid, help, replay = true, secs = 9, disabled }: { onSaid: (url: string | null) => void; help?: () => void; replay?: boolean; secs?: number; disabled?: boolean }) {
+export function Mic({ onSaid, help, replay = true, secs = 9, disabled, rest }: { onSaid: (url: string | null) => void; help?: () => void; replay?: boolean; secs?: number; disabled?: boolean; rest?: ReactNode }) {
   const [state, setState] = useState<'idle' | 'on' | 'play'>('idle');
   const [level, setLevel] = useState(0);
   const ctl = useRef<EarCtl>({});
@@ -80,9 +99,9 @@ export function Mic({ onSaid, help, replay = true, secs = 9, disabled }: { onSai
     const h = await listen({ think: 7000, quiet: secs > 10 ? 3000 : 2000, max: secs * 1000, onLevel: setLevel }, c);
     if (!mine()) return;
     setLevel(0);
-    const rest = () => { on.current = false; setState('idle'); };
+    const idle = () => { on.current = false; setState('idle'); };
     if (self && !h?.heard) {
-      rest();
+      idle();
       if (h && !helped.current) { helped.current = true; help?.(); }
       return;
     }
@@ -92,19 +111,21 @@ export function Mic({ onSaid, help, replay = true, secs = 9, disabled }: { onSai
     const url = h?.url ?? null;
     if (url && replay) { setState('play'); await playVoice(url, secs + 2); await wait(150); }
     if (!mine()) return;
-    rest();
+    idle();
     onSaid(url);
   };
   useEffect(() => {
     live.current = true;
     if (!disabled) start(true);
-    return () => { live.current = false; on.current = false; letGo(ctl.current); setState('idle'); };
+    // somebody else talks now (Leo helps, the friend asks again): what was heard until then does not count any more
+    return () => { live.current = false; on.current = false; letGo(ctl.current); ctl.current = {}; setState('idle'); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [disabled]);
   const tap = () => {
     if (disabled || state === 'play') return;
     if (state === 'on') { ctl.current.stop?.(); timer.current?.(); } else start(false);
   };
+  if (disabled && rest && state === 'idle') return <div className="mic8 rest">{rest}</div>;
   return (
     <motion.button className={`mic8 ${state}`} aria-label="Talk" disabled={disabled} onClick={tap} animate={{ scale: 1 }}>
       <motion.span animate={{ scale: state === 'on' ? 1 + level * 0.6 : 1 }} transition={{ duration: 0.09 }}>{state === 'on' ? '👂' : state === 'play' ? '🔊' : '🎤'}</motion.span>
@@ -122,17 +143,31 @@ export function useQuick() {
   const [level, setLevel] = useState(0);
   const ctl = useRef<EarCtl>({});
   const live = useRef(true);
+  /** he tapped a picture while the phone listened: this comes first, then it listens again */
+  const before = useRef<(() => Promise<unknown>) | null>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; letGo(ctl.current); }; }, []);
+  const first = (say: () => Promise<unknown>) => { before.current = say; if (ear) letGo(ctl.current); };
+  const forget = () => { before.current = null; };
   const hear = async (help?: () => Promise<unknown>, think = 5000): Promise<Said> => {
     for (let turn = 0; ; turn++) {
-      const said = await hearChild(think, setEar, setLevel, (ctl.current = {}), true);
-      if (!live.current || said === 'skip') return 'skip';
+      // tapped already while the question was asked
+      const said = before.current ? 'skip' : await hearChild(think, setEar, setLevel, (ctl.current = {}), true);
       if (said === 'off') await wait(2600);
+      if (!live.current) return 'skip';
+      if (before.current) {
+        const say = before.current;
+        before.current = null; turn = -1;
+        setEar(null);
+        await say();
+        if (!live.current) return 'skip';
+        continue;
+      }
+      if (said === 'skip') return 'skip';
       setEar(null);
       if (said !== 'quiet' || turn || !live.current) return said;
       await help?.();
       if (!live.current) return 'skip';
     }
   };
-  return { ear, level, hear };
+  return { ear, level, hear, first, forget };
 }

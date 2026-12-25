@@ -55,7 +55,7 @@ let still: (() => void)[] = [], look: ReturnType<typeof setInterval> | undefined
 supportPlayback();
 
 function freeze() {
-  document.querySelectorAll('.session *:not(.break9, .break9 *)').forEach((el) => {
+  document.querySelectorAll('.session *:not(.break9, .break9 *, .explain9, .explain9 *)').forEach((el) => {
     (visualElementStore.get(el)?.values as Map<string, { animation?: Playing }> | undefined)?.forEach((v) => {
       // pictures that move in several ways at once have one common clock
       const a = v.animation?.parent ?? v.animation;
@@ -66,7 +66,7 @@ function freeze() {
   });
   document.getAnimations?.().forEach((a) => {
     const el = (a.effect as KeyframeEffect | null)?.target;
-    if (a.playState !== 'running' || !el || el.closest('.break9')) return;
+    if (a.playState !== 'running' || !el || el.closest('.break9, .explain9')) return;
     a.pause();
     still.push(() => { if (el.isConnected && a.playState === 'paused') a.play(); });
   });

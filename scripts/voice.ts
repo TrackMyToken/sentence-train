@@ -133,7 +133,7 @@ function allLines(): [string, Voice][] {
   const lines = new Map<string, [string, Voice]>();
   const addV = (t: string, v: Voice) => lines.set(`${v}|${normalize(t)}`, [normalize(t), v]);
   const add = (t: string) => addV(t, 'hoot');
-  Object.values(L).forEach(add);
+  Object.values(L).flatMap((x) => (typeof x === 'string' ? [x] : Object.values(x))).forEach(add);
   [...PRAISE, ...CHEER, ...Object.values(EXTRA)].forEach(add);
   magicLines().forEach(([t, v]) => addV(t, v));
   for (const d of DAYS) {

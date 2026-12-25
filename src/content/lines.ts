@@ -18,20 +18,37 @@ export const L = {
   notThat: 'Not that one. Listen again.',
   tryAgain: 'Try again!',
   findWord: 'Find this word:',
-  recap: "First, let's remember!",
+  /** the first page of a lesson shows what comes today; the first times Hoot goes through all of it */
+  hello: 'Hello! Look what comes today!',
+  way: { old: 'First, we remember!', story: 'Then comes a story!', firstStory: 'First comes a story!', games: 'Then we play games!', magic: 'Then come the magic words!', talk: 'And then, you talk!' },
+  helloAgain: 'Hello! First, we remember!',
+  /** after that, before the words of today */
+  fresh: 'And now, something new!',
+  /** the same on a review day */
+  known: 'Look! You can say all this!',
   reward: 'You did it! Here is a new sticker for your book!',
   great: 'Great listening!',
   welcome: 'Hello! I am Hoot. Tap the big button to play!',
   welcomeBack: 'Welcome back! Ready for today?',
   allDone: 'All done for today! See you tomorrow!',
+  /** the last page of a lesson */
+  atHome: 'Your magic words today:',
+  sayAtHome: 'Say them at home, too!',
+  /** the first time these rows stand on the start page */
+  rowWords: 'Look! Your magic words! Tap one, and say it!',
+  rowFriends: 'Look! Your friends are here! Tap one, and talk!',
 };
 
 export const PRAISE = ['Yes!', 'Super!', 'Well done!', 'Brilliant!', 'You got it!', 'Wow!', 'Great job!', 'Amazing!', 'Fantastic!', 'Yes, perfect!'];
 export const CHEER = ['Good try!', 'Almost!', 'Nearly there!'];
-/** Hoot in the magic words scenes: the first time, in a new situation, on a later day, and when everybody says something else */
+/** Hoot in the magic words scenes. He always says first what comes: the first time, or on a later day */
 export const SPELL = {
-  new: ['Listen! These are the magic words!', 'Magic words! Listen to Leo!'],
-  now: ['What do you say?', 'Now you! Say the magic words!'],
-  again: ['What do you say?', 'Do you remember the magic words?'],
-  open: ['Listen to Leo! Then tell me about you!'],
+  new: 'Magic words! Say them, and something happens!',
+  again: 'Do you remember the magic words?',
+  /** after Leo has shown it */
+  you: 'Now you!',
+  /** once more in the same story */
+  more: 'And again!',
+  /** when everybody says something else */
+  open: 'Listen to Leo! Then tell me about you!',
 };

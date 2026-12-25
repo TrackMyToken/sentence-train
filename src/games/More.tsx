@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { text } from '../content/build';
-import { NUM } from '../content/games';
+import { NUM, SAY } from '../content/games';
 import { PRAISE } from '../content/lines';
 import { MSAY } from '../content/more';
 import { MUM } from '../content/practice';
@@ -10,7 +10,7 @@ import type { GameData, Stop } from '../content/types';
 import { playVoice, say, sfx } from '../engine/audio';
 import { listenBlow } from '../engine/mic';
 import { Big, Confetti, Pic, pick, shuffle, wait } from '../ui/kit';
-import { Panel, useLive, useRounds, useScript, wobble, type GameApi, type Props } from './rounds';
+import { Panel, SayIt, useIdeas, useLive, useRounds, useScript, swell, wobble, type GameApi, type Go, type Props } from './rounds';
 import { Mic } from './Talk';
 import { Certificate } from './Certificate';
 import { TogetherGame } from './Together';
@@ -145,8 +145,7 @@ function Shop({ d, api }: Props<'shop'>) {
       </Panel>}
       {phase === 'ask' && item && <Panel q="🐼 Ask nicely!">
         <div className="show9"><Pic k={item.art} /></div>
-        <Mic disabled={s.busy} onSaid={asked} help={() => { if (s.free()) s.run((go) => go(api.kid(item.s))); }} />
-        <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.kid(item.s))); }}>💡 Leo helps</Big></div>
+        <SayIt s={s} onSaid={asked} help={(go) => go(api.kid(item.s))} />
       </Panel>}
       {phase === 'pay' && item && <Panel q="🪙 Pay the coins!">
         <div className="coins9">{Array.from({ length: item.price }, (_, i) => <motion.button key={i} aria-label={`coin ${i + 1}`} className={i < paid ? 'gone' : ''} {...nudge} onClick={pay}>★</motion.button>)}</div>
@@ -230,14 +229,17 @@ function ReplyGame({ d, api }: Props<'reply'>) {
   const speak = () => say(r.say, { voice: r.voice });
   useEffect(() => {
     setSel(-1); setMisses(0); setPhase('pick');
-    s.run(async (go) => { if (!n) await go(api.host(MSAY.reply)); await go(wait(500)); await go(speak()); });
+    s.run(async (go) => { if (!n) await go(api.host(MSAY.reply)); await go(wait(500)); await go(speak()); if (!n) await go(api.host(MSAY.replyHow)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n]);
-  const listen = (i: number) => {
+  const live = useLive(), told = useRef(false);
+  const listen = async (i: number) => {
     if (!s.free() || phase !== 'pick') return;
     sfx.pop();
     setSel(i);
-    say(r.replies[i][0], { voice: 'kid' });
+    const heard = await say(r.replies[i][0], { voice: 'kid' });
+    // the first time he also hears what the button is for
+    if (heard && live.current && !told.current) { told.current = true; api.host(SAY.red); }
   };
   const choose = () => {
     if (!s.free() || sel < 0) return;
@@ -273,13 +275,12 @@ function ReplyGame({ d, api }: Props<'reply'>) {
           </div>
           <div className="actions">
             <Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(speak())); }}>👂 Again</Big>
-            <Big disabled={sel < 0 || s.busy} onClick={choose}>✅ This one!</Big>
+            <motion.div className="grow8" {...swell(sel >= 0 && !s.busy)}><Big disabled={sel < 0 || s.busy} onClick={choose}>✅ This one!</Big></motion.div>
           </div>
         </Panel>
       ) : (
         <Panel q="🎤 Say it!">
-          <Mic disabled={s.busy} onSaid={said} help={() => { if (s.free()) s.run((go) => go(api.kid(r.replies[0][0]))); }} />
-          <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.kid(r.replies[0][0]))); }}>💡 Leo helps</Big></div>
+          <SayIt s={s} onSaid={said} help={(go) => go(api.kid(r.replies[0][0]))} />
         </Panel>
       )}
     </>
@@ -342,19 +343,18 @@ function Trip({ d, api }: Props<'trip'>) {
       await go(api.host(MSAY.tripTell));
     });
   };
-  const help = () => { if (s.free()) s.run(async (go) => { for (let i = 0; i < 3; i++) { setLit(i); await go(api.kid(trail[i].s)); } setLit(-1); }); };
+  const help = async (go: Go) => { for (let i = 0; i < 3; i++) { setLit(i); await go(api.kid(trail[i].s)); } setLit(-1); };
   const told = () => s.run(async (go) => { sfx.yay(); await go(api.host(MSAY.tripEnd)); await go(wait(400)); api.done(); });
   return (
     <>
       {createPortal(<div className="trail9">{[0, 1, 2].map((i) => <motion.span key={`${own}${i}`} className={lit === i ? 'on8' : ''} animate={{ scale: trail[i] ? 1 : 0.6 }}>{trail[i] ? <Pic k={trail[i].art} /> : ['🧭', '🍽️', '👀'][i]}</motion.span>)}</div>, api.stage)}
-      {at < 3 ? (
+      {!own && at > 2 ? <Panel q="👂 Listen to the trip!" /> : at < 3 ? (
         <Panel q={own ? '🎒 Your trip! You choose!' : '👂 Listen to the trip!'} hear={() => { if (s.free()) s.run((go) => go(api.host(own ? Q[at] : d.host[at].s))); }}>
           <div className="acts n3">{d.stops[at].map((x) => <motion.button key={x.card} aria-label={x.name} className="actb" {...nudge} {...wobble(!own && misses > 1 && x === d.host[at])} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>
         </Panel>
       ) : (
         <Panel q="🎤 Tell your trip!">
-          <Mic disabled={s.busy} secs={16} onSaid={told} help={help} />
-          <div className="actions"><Big kind="soft" onClick={help}>💡 Leo helps</Big></div>
+          <SayIt s={s} secs={16} onSaid={told} help={help} />
         </Panel>
       )}
     </>
@@ -417,11 +417,7 @@ function News({ d, api }: Props<'news'>) {
       </div>, api.stage)}
       {show ? <Panel q="📺 Your own news!" /> : (
         <Panel q="📺 Tell the news!">
-          <Mic key={n} disabled={s.busy} replay={false} onSaid={said} help={() => { if (s.free()) s.run((go) => go(api.kid(r.s))); }} />
-          <div className="actions">
-            <Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.kid(r.s))); }}>💡 Leo helps</Big>
-            <Big kind="soft" onClick={() => setCam(!cam)}>{cam ? '🙈 Hide me' : '🤳 Me on TV'}</Big>
-          </div>
+          <SayIt key={n} s={s} replay={false} onSaid={said} help={(go) => go(api.kid(r.s))}><Big kind="soft" onClick={() => setCam(!cam)}>{cam ? '🙈 Hide me' : '🤳 Me on TV'}</Big></SayIt>
         </Panel>
       )}
     </>
@@ -502,7 +498,7 @@ function TimeMachine({ d, api }: Props<'time'>) {
         <div className={`sky9 w${at}`} />
         <motion.div className="gate9" animate={{ rotate: at < 0 ? 0 : [0, 360] }} transition={{ duration: 0.6 }}><i />{art && <motion.span key={`${art}${at}`} initial={{ scale: 0.2 }} animate={{ scale: 1 }}><Pic k={at < 0 ? art : `${FRAME[at]}:${art}`} /></motion.span>}</motion.div>
       </>, api.stage)}
-      {talk ? <Panel q="🎤 Say it!"><Mic disabled={s.busy} onSaid={said} help={() => { if (s.free()) s.run((go) => go(api.kid(d.free[pic].all[at]))); }} /><div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.kid(d.free[pic].all[at]))); }}>💡 Leo helps</Big></div></Panel> : (
+      {talk ? <Panel q="🎤 Say it!"><SayIt s={s} onSaid={said} help={(go) => go(api.kid(d.free[pic].all[at]))} /></Panel> : (
         <Panel q={free ? (pic < 0 ? '🖼️ Pick a picture!' : '🕹️ Pull the lever!') : '🕹️ Pull the lever!'} hear={free ? undefined : g.hear}>
           {free && <div className="acts n3">{d.free.map((x, i) => <motion.button key={x.art} aria-label={`picture ${i + 1}`} className={`actb ${pic === i ? 'on8' : ''}`} {...nudge} onClick={() => { if (s.free()) { sfx.pop(); setPic(i); } }}><Pic k={x.art} /></motion.button>)}</div>}
           {(!free || pic >= 0) && <Lever at={at} onPull={pull} hint={!free && g.hint ? g.r.when : undefined} />}
@@ -573,7 +569,7 @@ function Order({ d, api }: Props<'order'>) {
     s.run(async (go) => { if (!n) await go(api.host(MSAY.order)); await go(api.host(Q[0])); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n]);
-  const film = async (go: <T>(p: Promise<T>) => Promise<T>) => { for (let i = 0; i < 3; i++) { setLit(i); await go(api.kid(steps[i].s)); } setLit(-1); };
+  const film = async (go: Go) => { for (let i = 0; i < 3; i++) { setLit(i); await go(api.kid(steps[i].s)); } setLit(-1); };
   const tap = (i: number) => {
     if (!s.free()) return;
     s.run(async (go) => {
@@ -602,8 +598,7 @@ function Order({ d, api }: Props<'order'>) {
       {createPortal(<div className="film9">{[0, 1, 2].map((i) => <motion.span key={`${n}${i}`} className={lit === i ? 'on8' : ''} animate={{ scale: lit === i ? 1.18 : 1 }}>{i < k ? <Pic k={steps[i].art} /> : <b>{i + 1}</b>}</motion.span>)}</div>, api.stage)}
       {tell ? (
         <Panel q="🎤 First, then, last!">
-          <Mic disabled={s.busy} secs={16} onSaid={told} help={() => { if (s.free()) s.run(film); }} />
-          <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run(film); }}>💡 Leo helps</Big></div>
+          <SayIt s={s} secs={16} onSaid={told} help={film} />
         </Panel>
       ) : (
         <Panel q={['🎬 What is first?', '🎬 And then?', '🎬 And last?', '🎬 Watch!'][k]}>
@@ -670,8 +665,7 @@ function Tale({ d, api }: Props<'tale'>) {
         </Panel>
       ) : mode === 'tell' ? (
         <Panel q={`🎤 Page ${page + 1}: tell it!`}>
-          <Mic key={page} disabled={s.busy} replay={false} secs={12} onSaid={said} help={() => { if (s.free()) s.run((go) => go(api.kid(cur.s))); }} />
-          <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.kid(cur.s))); }}>💡 Leo helps</Big></div>
+          <SayIt key={page} s={s} replay={false} secs={12} onSaid={said} help={(go) => go(api.kid(cur.s))} />
         </Panel>
       ) : <Panel q="🎧 Your own book!" />}
     </>
@@ -687,6 +681,7 @@ function Party({ d, api }: Props<'party'>) {
   const [phase, setPhase] = useState<'talk' | 'blow' | 'paper'>('talk');
   const [blow, setBlow] = useState(0);
   const g = d.guests[n];
+  const ideas = useIdeas(s, api, g.turn);
   const speak = (t: string) => say(t, { voice: g.voice });
   useEffect(() => { s.run(async (go) => { if (!n) await go(api.host(MSAY.party)); await go(wait(600)); await go(speak(g.turn.q)); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [n]);
   const said = () => s.run(async (go) => {
@@ -727,11 +722,9 @@ function Party({ d, api }: Props<'party'>) {
         </>}
       </>, api.stage)}
       {phase === 'talk' && <Panel q="💬 Talk with your friend!">
-        <Mic key={n} disabled={s.busy} onSaid={said} help={() => { if (s.free()) s.run((go) => go(api.kid(g.turn.hint))); }} />
-        <div className="actions">
-          <Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(speak(g.turn.q))); }}>🔊 Again</Big>
-          <Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.kid(g.turn.hint))); }}>💡 Leo helps</Big>
-        </div>
+        {ideas.cards}
+        <Mic key={n} disabled={s.busy} onSaid={said} help={ideas.help} />
+        <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(speak(g.turn.q))); }}>🔊 Again</Big><Big kind="yes" onClick={() => { if (s.free()) said(); }}>✅ Said it!</Big></div>
       </Panel>}
       {phase === 'blow' && <Panel q="🎂 Blow the candles out!"><div className="puff9">🌬️</div></Panel>}
       {phase === 'paper' && <Panel q="🏆 For you!">

@@ -1,4 +1,4 @@
-import { S, text } from './build';
+import { S, ideasOf, text } from './build';
 import { H, K, both, by, rnd, shuffle, single, stop, type Game } from './special';
 import type { Case, Day, Episode, Fit, How, Sentence, Sky, Step, Thing, Turn, Voice } from './types';
 
@@ -146,12 +146,14 @@ export const WHENS: { name: string; when: string; is: string; sign: string; word
   { name: 'dance', when: 'happy', is: 'I am happy', sign: 'kids/sam-happy', words: 'dance:doing@leo-do/dance', art: 'leo-do/dance' },
 ];
 export const whenI = (w: (typeof WHENS)[number], end: Sentence['end'] = '.') => S(`When:ask@icon/when ${_(w.is)},:where@${w.sign} I:who@icon/me ${w.words}`, end);
-const WEATHER_ASKS: { sky: Sky; q: string; hint: Sentence }[] = [
-  { sky: 'rain', q: 'What do you do when it rains?', hint: S('When:ask@icon/when it_rains,:where@icon/rain I:who@icon/me play:doing at_home:where') },
-  { sky: 'snow', q: 'What do you do when it is cold?', hint: S('When:ask@icon/when it_is_cold,:where@kids/sam-cold I:who@icon/me put_on:doing my:small coat:thing') },
-  { sky: 'wind', q: 'What do you do when it is windy?', hint: S('When:ask@icon/when it_is_windy,:where@icon/wind I:who@icon/me hold:doing my:small hat:thing@sticker/hat') },
-  { sky: 'sun', q: 'What do you do when it is hot?', hint: S('When:ask@icon/when it_is_hot,:where@icon/sun I:who@icon/me drink:doing cold:desc water:thing@cure/water') },
+const WEATHER_ASKS: { sky: Sky; q: string; hint: Sentence; ideas: Turn['ideas'] }[] = [
+  { sky: 'rain', q: 'What do you do when it rains?', hint: S('When:ask@icon/when it_rains,:where@icon/rain I:who@icon/me play:doing at_home:where'), ideas: ['leo-do/play', 'leo-do/umbrella When it rains, I take my umbrella!', 'leo-do/puddle When it rains, I jump in the puddles!'] },
+  { sky: 'snow', q: 'What do you do when it is cold?', hint: S('When:ask@icon/when it_is_cold,:where@kids/sam-cold I:who@icon/me put_on:doing my:small coat:thing'), ideas: ['leo-do/cocoa', 'leo-too/sweater-right When it is cold, I wear my red sweater!', 'leo-do/snowman When it is cold, I make a snowman!'] },
+  { sky: 'wind', q: 'What do you do when it is windy?', hint: S('When:ask@icon/when it_is_windy,:where@icon/wind I:who@icon/me hold:doing my:small hat:thing@sticker/hat'), ideas: ['leo-do/wind', 'leo-do/kite When it is windy, I fly my kite!', 'home/bed When it is windy, I stay in bed!'] },
+  { sky: 'sun', q: 'What do you do when it is hot?', hint: S('When:ask@icon/when it_is_hot,:where@icon/sun I:who@icon/me drink:doing cold:desc water:thing@cure/water'), ideas: ['cure/water', 'leo-do/swim When it is hot, I swim!', 'leo-do/icecream When it is hot, I eat ice cream!'] },
 ];
+
+const weatherTurn = (a: (typeof WEATHER_ASKS)[number]) => ({ hint: text(a.hint), ideas: a.ideas });
 
 /* ---------- Day 55: two wheels say a whole sentence ---------- */
 /** what the two wheels of a stone door must show for a sentence of Days 51 to 54 */
@@ -259,11 +261,16 @@ const GUESTS: { who: string; voice: Voice; re: string[] }[] = [
   { who: 'people/tut', voice: 'mummy', re: ['My mummy is my best friend!', 'I like toilet paper! It is my shirt!', 'I live in a pyramid with five doors!', 'I sleep one thousand years! Yaaawn!', 'Because my mummy is here!'] },
 ];
 const FANS: { who: string; voice: Voice; turn: Turn }[] = [
-  { who: 'people/polly', voice: 'parrot', turn: { q: 'What do you want to be when you are big?', art: 'leo-do/astronaut', hint: 'I want to be an astronaut!', re: 'Wow! Then we can fly together!' } },
-  { who: 'people/gogo', voice: 'gorilla', turn: { q: 'You are so strong! What can you do very well?', art: 'leo-do/lift', hint: 'I can run very fast, and I can sing!', re: 'I am stronger! But you are funnier!' } },
-  { who: 'people/drago', voice: 'dragon', turn: { q: 'What is your favourite food? And why?', art: 'food/pizza', hint: 'I like pizza, because it is yummy!', re: 'Mmm! And I can make it hot for you!' } },
-  { who: 'people/pingo', voice: 'penguin', turn: { q: 'What did you do today? Tell me everything!', art: 'icon/ask', hint: 'I played in the park, and I ate an ice cream!', re: 'What a great day! I stood on the ice!' } },
-  { who: 'people/maggie', voice: 'magpie', turn: { q: 'If you find a gold ring, what do you do?', art: 'prop/ring', hint: 'I give it to Mama!', re: 'Oh! That is so nice! I keep it!' } },
+  { who: 'people/polly', voice: 'parrot', turn: { q: 'What do you want to be when you are big?', art: 'leo-do/astronaut', hint: 'I want to be an astronaut!', re: 'Wow! You will be great!',
+    ideas: ['leo-do/astronaut', 'leo-do/cook I want to be a cook!', 'duo:people/leo-stand|cure/plaster I want to be a doctor!'] } },
+  { who: 'people/gogo', voice: 'gorilla', turn: { q: 'You are so strong! What can you do very well?', art: 'leo-do/lift', hint: 'I can run very fast, and I can sing!', re: 'I am stronger! But you are funnier!',
+    ideas: ['duo:leo-do/run|leo-do/sing', 'leo-do/jump I can jump very high!', 'leo-do/draw I can draw very well!'] } },
+  { who: 'people/drago', voice: 'dragon', turn: { q: 'What is your favourite food? And why?', art: 'food/pizza', hint: 'I like pizza, because it is yummy!', re: 'Mmm! And I can make it hot for you!',
+    ideas: ['food/pizza', 'food/icecream I like ice cream, because it is sweet!', 'food/soup I like soup, because it is hot!'] } },
+  { who: 'people/pingo', voice: 'penguin', turn: { q: 'What did you do today? Tell me everything!', art: 'icon/ask', hint: 'I played in the park, and I ate an ice cream!', re: 'What a great day! I stood on the ice!',
+    ideas: ['duo:bg/park|food/icecream', 'duo:leo-do/school|leo-do/draw I went to school, and I drew a picture!', 'duo:leo-do/kick|people/dad-stand I played football with Papa!'] } },
+  { who: 'people/maggie', voice: 'magpie', turn: { q: 'If you find a gold ring, what do you do?', art: 'prop/ring', hint: 'I give it to Mama!', re: 'Oh! That is so nice! I keep it!',
+    ideas: ['people/mum-stand', 'prop/chest I put it in a box!', 'people/biscuit-stand I give it to the police!'] } },
 ];
 
 const cardOf = (day: Day, s: Sentence) => (day.cards.find((c) => c.s.id === s.id) ?? day.cards[0]).id;
@@ -317,11 +324,11 @@ const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' |
     build: (day) => ({
       g: 'weather',
       rounds: shuffle(['rain', 'snow', 'wind', 'sun'] as Sky[]).map((sky) => { const w = shuffle(WHENS.filter((x) => x.sky === sky))[0], s = whenI(w); return { name: w.name, art: w.art, s, card: cardOf(day, s), sky, wish: w.wish! }; }),
-      asks: shuffle(WEATHER_ASKS).slice(0, 2),
+      asks: shuffle(WEATHER_ASKS).slice(0, 2).map((a) => ({ sky: a.sky, q: a.q, ...weatherTurn(a) })),
     }),
     lines: (d) => [
       ...by([ESAY.weather, ESAY.weatherPick, ...Object.values(ESAY.sky), ESAY.weatherSay, ESAY.weatherYou, ESAY.weatherEnd], H(d)),
-      ...WHENS.filter((w) => w.sky).flatMap((w) => by([w.wish!, text(whenI(w))], K(d))), ...WEATHER_ASKS.flatMap((a): [string, Voice][] => [[a.q, H(d)], [text(a.hint), K(d)], ...single(a.hint)]),
+      ...WHENS.filter((w) => w.sky).flatMap((w) => by([w.wish!, text(whenI(w))], K(d))), ...WEATHER_ASKS.flatMap((a): [string, Voice][] => [[a.q, H(d)], ...ideasOf(weatherTurn(a)).map((x): [string, Voice] => [x.text, K(d)]), ...single(a.hint)]),
     ],
   },
   lock: {
@@ -412,7 +419,7 @@ const WHAT_HAPPENS: Record<Extract<Explain, 'case' | 'film' | 'pot' | 'riddle' |
     }),
     lines: (d) => [
       ...by([ESAY.show, ESAY.showPick, ESAY.showNext, ESAY.showYou, ESAY.showEnd], H(d)), ...TALK.map((n): [string, Voice] => [text(askIt(ASKS.find((x) => x.name === n)!)), K(d)]),
-      ...GUESTS.flatMap((g) => by(g.re, g.voice)), ...FANS.flatMap((f): [string, Voice][] => [...by([f.turn.q, f.turn.re], f.voice), [f.turn.hint, K(d)]]),
+      ...GUESTS.flatMap((g) => by(g.re, g.voice)), ...FANS.flatMap((f): [string, Voice][] => [...by([f.turn.q, f.turn.re], f.voice), ...ideasOf(f.turn).map((x): [string, Voice] => [x.text, K(d)])]),
     ],
   },
 };

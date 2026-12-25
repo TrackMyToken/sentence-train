@@ -9,7 +9,7 @@ import { away } from '../engine/hold';
 import { listenBlow } from '../engine/mic';
 import { Big, Confetti, Pic, artUrl, pick, wait } from '../ui/kit';
 import { Certificate } from './Certificate';
-import { Panel, hop, nudge, useBand, useLive, useScript, wobble, type GameApi, type Go, type Props } from './rounds';
+import { Panel, SayIt, hop, nudge, useBand, useIdeas, useLive, useScript, wobble, type GameApi, type Go, type Props } from './rounds';
 import { EarView, Mic, useQuick } from './Talk';
 
 /* The games of Days 51 to 60. Their words and rounds come from src/content/explain.ts. */
@@ -17,7 +17,6 @@ import { EarView, Mic, useQuick } from './Talk';
 const mirror = { repeat: Infinity, repeatType: 'mirror' as const };
 /** "he did it": the panel while the phone listens */
 const Listening = ({ ear, q }: { ear: ReturnType<typeof useQuick>; q: string }) => <Panel q={q}><EarView ear={ear.ear} level={ear.level} /></Panel>;
-const LeoHelps = ({ on }: { on: () => void }) => <div className="actions"><Big kind="soft" onClick={on}>💡 Leo helps</Big></div>;
 
 /* ---------- work for the hands and the breath ---------- */
 
@@ -400,6 +399,7 @@ function Weather({ d, api }: Props<'weather'>) {
   const [level, setLevel] = useState(0);
   const [phase, setPhase] = useState<'pick' | 'make' | 'there' | 'ask' | 'end'>('pick');
   const r = d.rounds[n], a = d.asks[Math.min(k, d.asks.length - 1)];
+  const ideas = useIdeas(s, api, a);
   useEffect(() => {
     s.run(async (go) => { if (!n) await go(api.host(ESAY.weather)); await go(api.kid(r.wish)); if (n < 2) await go(api.host(ESAY.weatherPick)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -437,7 +437,6 @@ function Weather({ d, api }: Props<'weather'>) {
     await go(api.host(ESAY.weatherEnd));
     api.done();
   });
-  const help = () => { if (s.free()) s.run((go) => go(api.kid(a.hint))); };
   return (
     <>
       {createPortal(<>
@@ -452,7 +451,9 @@ function Weather({ d, api }: Props<'weather'>) {
         ? <Panel q="☁️ Push the clouds away!"><Clouds onLevel={setLevel} onDone={made} /></Panel>
         : <Panel q={r.sky === 'rain' ? '👇 Tap the cloud!' : r.sky === 'snow' ? '👋 Shake the cloud!' : '🌬️ Blow!'}><Work key={n} how={r.sky === 'rain' ? 'tap' : r.sky === 'snow' ? 'rub' : 'blow'} art={r.sky === 'wind' ? 'icon/wind' : 'people/puffy-cheer'} onLevel={setLevel} onDone={made} /></Panel>)}
       {phase === 'there' && (ear.ear ? <Listening ear={ear} q="🎤 Now you say it!" /> : <Panel q="🌈 You made it!" />)}
-      {phase === 'ask' && <Panel q="🎤 And you?"><Mic key={k} disabled={s.busy} onSaid={said} help={help} /><LeoHelps on={help} /></Panel>}
+      {phase === 'ask' && <Panel q="🎤 And you?">{ideas.cards}<Mic key={k} disabled={s.busy} onSaid={said} help={ideas.help} />
+        <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(api.host(a.q))); }}>🔊 Again</Big><Big kind="yes" onClick={() => { if (s.free()) said(); }}>✅ Said it!</Big></div>
+      </Panel>}
     </>
   );
 }
@@ -740,7 +741,7 @@ function Pot({ d, api }: Props<'pot'>) {
       await go(api.host(ESAY.potSay));
     });
   };
-  const help = () => { if (s.free()) s.run(async (go) => { for (const [k, i] of mine.entries()) await go(api.kid(d.own[i].says[k])); }); };
+  const help = async (go: Go) => { for (const [k, i] of mine.entries()) await go(api.kid(d.own[i].says[k])); };
   const said = () => s.run(async (go) => {
     sfx.magic();
     mine.forEach((i) => api.record(d.own[i].card, true));
@@ -768,7 +769,7 @@ function Pot({ d, api }: Props<'pot'>) {
       </Panel>}
       {phase === 'say' && <Panel q="🎤 How do you make it?">
         <div className="acts n3 three5">{mine.map((i, k) => <span key={i} className="actb"><Pic k={`step:${k + 1}|${d.own[i].art}`} /></span>)}</div>
-        <Mic disabled={s.busy} secs={16} onSaid={said} help={help} /><LeoHelps on={help} />
+        <SayIt s={s} secs={16} onSaid={said} help={help} />
       </Panel>}
       {done && <Panel q={phase === 'pud' ? '🍫 Your own recipe!' : '🎉 Ta-da!'} />}
     </>
@@ -814,7 +815,6 @@ function RiddleGame({ d, api }: Props<'riddle'>) {
     if (!s.free()) return;
     s.run(async (go) => { sfx.pop(); setMine(x); setPhase('tell'); await go(api.host(ESAY.riddleTell)); });
   };
-  const help = () => { if (s.free() && mine) s.run((go) => go(api.kid(mine.s))); };
   const told = () => s.run(async (go) => {
     if (!mine) return;
     api.record(mine.card, true);
@@ -845,7 +845,7 @@ function RiddleGame({ d, api }: Props<'riddle'>) {
         : phase === 'own' ? <Panel q="🤫 Take a secret card!">
           <div className="acts n3">{d.own.map((x) => <motion.button key={x.name} aria-label={x.name} data-ok="true" className="actb" {...nudge} onClick={() => secret(x)}><Pic k={x.art} /></motion.button>)}</div>
         </Panel>
-        : phase === 'tell' && mine ? <Panel q="🎤 It is a thing that…"><div className="quiz8"><Pic k={mine.art} /><b>🤫</b></div><Mic disabled={s.busy} secs={12} onSaid={told} help={help} /><LeoHelps on={help} /></Panel>
+        : phase === 'tell' && mine ? <Panel q="🎤 It is a thing that…"><div className="quiz8"><Pic k={mine.art} /><b>🤫</b></div><SayIt s={s} secs={12} onSaid={told} help={(go) => go(api.kid(mine.s))} /></Panel>
         : <Panel q={phase === 'over' ? '🌉 The bridge is ready!' : '🤔 The troll is thinking!'} />}
     </>
   );
@@ -865,6 +865,10 @@ function Show({ d, api }: Props<'show'>) {
   const [boom, setBoom] = useState(0);
   const [paper, setPaper] = useState(false);
   const g = d.guests[n], t = d.turns[Math.max(0, k)];
+  // one long script asks all questions, so it always takes the pictures that are on the screen now
+  const ideas = useIdeas(s, api, t.turn, undefined, ear);
+  const tips = useRef(ideas);
+  tips.current = ideas;
   useEffect(() => {
     s.run(async (go) => { await go(api.host(n ? ESAY.showNext : ESAY.show)); await go(api.host(ESAY.showPick)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -895,7 +899,7 @@ function Show({ d, api }: Props<'show'>) {
         await go(wait(500));
         await go(say(u.turn.q, { voice: u.voice }));
         setTalk(false);
-        await go(ear.hear(() => api.kid(u.turn.hint), 7000));
+        await go(ear.hear(() => tips.current.tell(go, 0), 7000));
         setBoom((b) => b + 1);
         sfx.magic();
         await applause(go);
@@ -917,8 +921,8 @@ function Show({ d, api }: Props<'show'>) {
         {(boom > 0 || paper) && <Confetti key={paper ? 'end' : boom} n={paper ? 60 : 30} />}
       </>, api.stage)}
       {paper ? <Panel q="🏆 For you!"><Certificate days={60} /><div className="actions"><Big disabled={s.busy} onClick={api.done}>🎉 Hooray!</Big></div></Panel>
-        : ear.ear ? <Listening ear={ear} q={k < 0 ? '🎤 Ask your guest!' : '🎤 Talk, and look up!'} />
-        : k >= 0 ? <Panel q="💬 Everybody asks you!"><div className="quiz8"><Pic k={t.turn.art} /></div></Panel>
+        : k >= 0 ? <Panel q="💬 Everybody asks you!">{ideas.cards}{ear.ear ? <EarView ear={ear.ear} level={ear.level} /> : null}</Panel>
+        : ear.ear ? <Listening ear={ear} q="🎤 Ask your guest!" />
         : <Panel q="❓ What do you want to ask?">
           <div className="acts n3">{g.asks.map((x) => <motion.button key={n + x.name} aria-label={x.name} data-ok={!asked.includes(x.name)} className={`actb quest5 ${asked.includes(x.name) ? 'gone' : ''} ${now?.name === x.name ? 'on8' : ''}`} {...nudge} onClick={() => ask(x)}><Pic k={x.art} /><b>❓</b></motion.button>)}</div>
         </Panel>}

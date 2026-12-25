@@ -1,27 +1,64 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { say, sfx, stop } from '../engine/audio';
 import { askMic } from '../engine/mic';
+import { firstOf } from '../content/first';
 import { L } from '../content/lines';
 import type { Card, StoryPage } from '../content/types';
 import { Big, Stage, WordCard, Words, useReader, wait } from '../ui/kit';
 import { useSession } from './common';
 import { ScenePlayer } from './ScenePlayer';
 
-/* ---------- Intro: the day's sentence recipe ---------- */
+/* ---------- Intro: the sentence of today and its picture; on a review day one from each of the days it brings back ---------- */
 export function Intro() {
   const { day, talk, done } = useSession();
-  useEffect(() => { talk(day.intro); }, [day, talk]);
+  const cards = useMemo(() => firstOf(day), [day]), many = cards.length > 1, n = cards.length || day.recipe.length;
+  const [at, setAt] = useState(-1);
+  const { lit, read } = useReader();
+  const hear = async (i: number) => {
+    setAt(i);
+    const ok = await (cards.length ? read(cards[i].s) : say(day.recipe[i].t));
+    if (ok) setAt(-1);
+    return ok;
+  };
+  const again = (i: number) => { stop(); sfx.tap(); hear(i); };
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      if (day.n === 1) { if (!(await talk(day.intro)) || !on) return; await wait(300); if (on) hear(0); return; }
+      if (!(await talk(day.review ? L.known : L.fresh, 'wow')) || !on) return;
+      for (let i = 0; i < n; i++) { await wait(250); if (!on || !(await hear(i)) || !on) return; }
+      await wait(500);
+      if (on) talk(day.intro);
+    })();
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, talk]);
   return (
     <div className="step">
-      <div className="recipe">
-        {day.recipe.map((w, i) => (
-          <motion.div key={i} initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 + i * 0.25 }}>
-            <WordCard w={w} />
-          </motion.div>
-        ))}
-      </div>
-      <Stage scene={day.cards[0].scene} />
+      {many ? (
+        <div className={`first9 n${n}`}>
+          {cards.map((c, i) => (
+            <motion.button key={i} className={at === i ? 'on' : ''} aria-label={c.s.words.map((w) => w.t).join(' ')} onClick={() => again(i)} initial={{ scale: 0 }} animate={{ scale: at === i ? 1.05 : 1 }} transition={{ delay: at < 0 ? 0.1 + i * 0.12 : 0, type: 'spring', stiffness: 260, damping: 20 }}>
+              <Stage scene={c.scene} small />
+              <p className="bwords">{c.s.words.map((w, k) => <b key={k} className={`bw r-${w.r} ${at === i && lit === k ? 'lit' : ''}`}>{w.t}{k === c.s.words.length - 1 ? c.s.end : ''}</b>)}</p>
+            </motion.button>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="recipe">
+            {(cards[0]?.s.words ?? day.recipe).map((w, i, all) => (
+              <motion.div key={i} initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 + i * 0.12 }}>
+                <WordCard w={w} last={i === all.length - 1} end={cards[0]?.s.end ?? ''} lit={cards[0] ? lit === i : at === i} />
+              </motion.div>
+            ))}
+          </div>
+          <button className={`look9 ${at >= 0 ? 'on' : ''}`} aria-label="🔊" onClick={() => again(0)}>
+            <Stage scene={cards[0]?.scene ?? { bg: day.scene?.bg ?? 'meadow', layers: [{ art: `people/${day.scene?.cast?.host.id ?? 'mum'}-cheer`, x: 50, y: 92, size: 26 }] }} />
+          </button>
+        </>
+      )}
       <div className="actions">
         <Big onClick={async () => { stop(); await askMic(); done(); }}>{L.start} ▶</Big>
       </div>

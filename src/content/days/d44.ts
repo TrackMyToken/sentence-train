@@ -26,7 +26,7 @@ export const d44: Day = {
   story: [],
   scene: {
     title: 'The rooster is late', bg: 'bg/clocktower', cast: P.cast,
-    actors: P.actors({ ...prop('thing', 'train/clock', 50, 25, 97), hidden: false }, { ...prop('z', 'icon/zzz', 80, 11, 34), hidden: false, z: 8 }),
+    actors: P.actors({ ...prop('thing', 'train/clock', 50, 25, 97), hidden: false }, { ...prop('z', 'icon/zzz', 80, 11, 52), hidden: false, z: 8 }),
     beats: [
       ...P.owl('Every morning, Rudi says: Cock-a-doodle-doo! But not today!'),
       { do: 'sound', s: 'snore' },
@@ -53,9 +53,12 @@ export const d44: Day = {
   chant: [every('wake up'), every('teeth'), every('book'), every('sleep')],
   cards,
   chat: [
-    { q: 'When do you wake up? Early, like me?', art: 'leo-do/wakeup', hint: 'I wake up at seven!', re: 'Seven! Very good! I wake up at four!' },
-    { q: 'What do you eat every morning?', art: 'food/bread', hint: 'Every morning, I eat bread and I drink milk!', re: 'Mmm! And I eat ten worms!' },
-    { q: 'And what do you do every night?', art: 'night:leo-do/read', hint: 'Every night, Mama reads a book to me!', re: 'How nice! Can I listen too?' },
+    { q: 'When do you wake up? Early, like me?', art: 'leo-do/wakeup', hint: 'I wake up at seven!', re: 'Very good! And I wake up at four!',
+      ideas: ['duo:leo-do/wakeup|num:7', 'duo:leo-do/wakeup|num:6 I wake up at six!', 'duo:leo-do/wakeup|num:8 I wake up at eight!'] },
+    { q: 'What do you eat every morning?', art: 'food/bread', hint: 'Every morning, I eat bread and I drink milk!', re: 'Mmm! And I eat ten worms!',
+      ideas: ['duo:food/bread|food/milk', 'food/egg Every morning, I eat an egg!', 'sticker/banana Every morning, I eat a banana!'] },
+    { q: 'And what do you do every night?', art: 'night:leo-do/read', hint: 'Every night, Mama reads a book to me!', re: 'How nice! And I sleep! I must wake up at four!',
+      ideas: ['night:leo-do/read', 'night:leo-do/brush Every night, I brush my teeth!', 'night:leo-do/hug Every night, I hug my teddy!'] },
   ],
   world: P.world('bg/clocktower', ROOMY),
   flow: ['echo', 'clock', 'build', 'talk', 'chat'],

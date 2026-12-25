@@ -27,10 +27,12 @@ export interface Progress {
   magic: Record<string, { n: number; at: number }>;
   /** lessons he has begun: he can go on later */
   half: Record<string, Place>;
+  /** how often he has seen a new thing: the first times it is explained */
+  told: Record<string, number>;
 }
 
 const KEY = 'sentence-train-v1';
-const blank: Progress = { done: {}, stickers: [], streak: 0, lastDay: '', name: '', muted: false, seen: {}, magic: {}, half: {} };
+const blank: Progress = { done: {}, stickers: [], streak: 0, lastDay: '', name: '', muted: false, seen: {}, magic: {}, half: {}, told: {} };
 
 function load(): Progress {
   try {
@@ -90,6 +92,9 @@ export function keepPlace(day: string, place?: Place) {
     return { ...p, half };
   });
 }
+
+/** he has seen (or done) this once more */
+export const tell = (what: string) => update((p) => ({ ...p, told: { ...p.told, [what]: (p.told[what] ?? 0) + 1 } }));
 
 /** he said the magic words; `ok` counts only on a later day: did he remember them without help? */
 export function recordMagic(id: string, later: boolean, ok: boolean) {

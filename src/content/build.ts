@@ -1,4 +1,4 @@
-import type { Card, Layer, MotionName, Role, Scene, Sentence, Word } from './types';
+import type { Card, Idea, Layer, MotionName, Role, Scene, Sentence, Turn, Word } from './types';
 
 /**
  * Tiny sentence language so content stays readable:
@@ -34,3 +34,6 @@ export function card(s: Sentence, scene: Scene, ask: string, group?: string): Ca
 
 export const art = (n: string) => (n.includes('/') ? n : `sticker/${n}`);
 export const an = (noun: string) => (/^[aeiou]/i.test(noun) ? 'an' : 'a');
+
+/** the three pictures under a free question, and what Leo says when he taps one */
+export const ideasOf = (t: Pick<Turn, 'hint' | 'ideas'>): Idea[] => t.ideas.map((x, i) => { const at = i ? x.indexOf(' ') : x.length; return { art: x.slice(0, at), text: x.slice(at + 1) || t.hint }; });

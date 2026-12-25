@@ -2,12 +2,13 @@ import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { say, sfx } from '../engine/audio';
+import { tell } from '../engine/store';
 import { MUM } from '../content/practice';
 import { text } from '../content/build';
 import { MoveGame } from './Move';
 import { Mic } from './Talk';
 import { MoreGame } from './More';
-import { Panel, useLive, useRounds, wobble, type GameApi, type Props } from './rounds';
+import { Panel, useIdeas, useLive, useRounds, useScript, swell, wobble, type GameApi, type Go, type Props } from './rounds';
 export type { GameApi } from './rounds';
 import { NUM, SAY } from '../content/games';
 import { PRAISE } from '../content/lines';
@@ -479,47 +480,56 @@ function Blank({ d, api }: Props<'blank'>) {
   );
 }
 
-/** chat time: the host asks, the child answers aloud and hears himself, the host answers back */
+/**
+ * A real little talk: the friend asks, he answers in his own words and hears himself, the friend answers back.
+ * The question stays in the friend's bubble while it is his turn, and every answer brings a star.
+ */
 function Chat({ d, api }: Props<'chat'>) {
-  const live = useLive();
+  const s = useScript();
   const [n, setN] = useState(0);
-  const [busy, setBusy] = useState(true);
-  const t = d.turns[n];
-  useEffect(() => {
-    (async () => {
-      setBusy(true);
-      if (!n) await api.host(SAY.chat);
-      if (!live.current) return;
-      await api.host(d.turns[n].q);
-      if (live.current) setBusy(false);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n]);
-  const next = async () => {
-    if (busy) return;
-    setBusy(true);
-    sfx.yay();
-    await api.host(t.re);
-    if (!live.current) return;
-    if (n + 1 < d.turns.length) { setN(n + 1); return; }
-    await api.host(SAY.chatEnd);
-    await wait(500);
-    if (live.current) api.done();
+  const [stars, setStars] = useState(0);
+  const t = d.turns[n], many = d.turns.length > 1;
+  const ideas = useIdeas(s, api, t, () => api.keep(t.q));
+  const ask = async (go: Go, k: number) => {
+    await go(api.host(d.turns[k].q, { stay: true }));
+    // the first times Leo taps a picture and answers before him: now he knows what to do
+    if (!d.leo || k) return;
+    ideas.setShow('leo');
+    await go(wait(700));
+    await ideas.tell(go, 0);
+    ideas.setShow('you');
+    await go(api.host(d.you));
+    ideas.setShow(null);
+    api.keep(d.turns[k].q);
   };
-  // the phone stops listening while somebody talks
-  const help = async () => { if (busy) return; setBusy(true); await api.kid(t.hint); if (live.current) setBusy(false); };
-  const again = async () => { if (busy) return; setBusy(true); await api.host(t.q); if (live.current) setBusy(false); };
+  useEffect(() => { s.run(async (go) => { await go(api.host(d.intro)); await ask(go, 0); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const said = () => {
+    if (!s.free()) return;
+    const last = n + 1 === d.turns.length;
+    s.run(async (go) => {
+      sfx.yay();
+      setStars(n + 1);
+      await go(api.host(t.re, { pose: 'cheer' }));
+      if (!last) { setN(n + 1); await go(wait(250)); await ask(go, n + 1); return; }
+      await go(api.host(d.bye, { pose: 'cheer' }));
+      tell('talk');
+      await go(wait(400));
+      api.done();
+    }, last ? 'busy' : 'free');
+  };
+  const again = () => { if (s.free()) s.run((go) => go(api.host(t.q, { stay: true }))); };
   return (
     <>
-      {createPortal(<motion.div key={n} className="clue8 wide" initial={{ scale: 0 }} animate={{ scale: 1 }}><Pic k={t.art} /></motion.div>, api.stage)}
-      <Panel q="💬 You talk now!">
-        <Mic disabled={busy} onSaid={next} help={help} />
+      {createPortal(<motion.div key={n} className="clue8 talk9" initial={{ scale: 0 }} animate={{ scale: 1 }}><Pic k={t.art} /></motion.div>, api.stage)}
+      <div className="ask">
+        {many && <div className="stars9" aria-label={`${stars} of ${d.turns.length} questions`}>{d.turns.map((_, i) => <motion.i key={`${i}${i < stars}`} className={i < stars ? 'got' : i === n ? 'now' : ''} initial={{ scale: i < stars ? 2 : 1 }} animate={{ scale: 1 }}>{i < stars ? '⭐' : '💬'}</motion.i>)}</div>}
+        {ideas.cards}
+        <Mic key={n} disabled={s.busy} onSaid={said} help={ideas.help} rest={<><span>🔊</span><b>Listen!</b></>} />
         <div className="actions">
           <Big kind="soft" onClick={again}>🔊 Again</Big>
-          <Big kind="soft" onClick={help}>💡 Leo helps</Big>
-          <Big kind="soft" onClick={next}>➡️ Next</Big>
+          <Big kind="yes" onClick={said}>✅ Said it!</Big>
         </div>
-      </Panel>
+      </div>
     </>
   );
 }
@@ -535,6 +545,14 @@ function Count({ d, api }: Props<'count'>) {
     say(NUM[taken.length + 1]);
     setTaken([...taken, i]);
   };
+  // he stops: that is his answer, also when he does not know what the button is for. Too few: he hears once more how many.
+  useEffect(() => {
+    if (!taken.length || g.won) return;
+    let on = true;
+    wait(taken.length === g.r.n ? 2800 : 6000).then(() => { if (on) { if (taken.length < g.r.n) g.hear(); else g.answer(taken.length === g.r.n); } });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taken]);
   return (
     <>
       {createPortal(<div className="basket8">
@@ -550,7 +568,7 @@ function Count({ d, api }: Props<'count'>) {
         </div>
         <div className="actions">
           <Big kind="soft" onClick={g.hear}>🔊 Hear it</Big>
-          <Big onClick={() => { if (taken.length) g.answer(taken.length === g.r.n); }}>✅ Done!</Big>
+          <motion.div className="grow8" {...swell(taken.length > 0 && !g.busy)}><Big onClick={() => { if (taken.length) g.answer(taken.length === g.r.n); }}>✅ Done!</Big></motion.div>
         </div>
       </Panel>
     </>
@@ -632,7 +650,7 @@ function Bus({ d, api }: Props<'bus'>) {
   const live = useLive();
   const [on, setOn] = useState<string[]>([]);
   const [away, setAway] = useState(false);
-  const g = useRounds(d.rounds, api, '', { say: (r) => r.say, end: async () => { setAway(true); sfx.whoosh(); await api.host(SAY.busEnd); await wait(1200); if (live.current) api.done(); } });
+  const g = useRounds(d.rounds, api, SAY.busIn, { say: (r) => r.say, end: async () => { setAway(true); sfx.whoosh(); await api.host(SAY.busEnd); await wait(1200); if (live.current) api.done(); } });
   useEffect(() => setOn([]), [g.n]);
   const board = (name: string) => {
     if (g.busy || on.includes(name)) return;
@@ -662,11 +680,14 @@ function Fishing({ d, api }: Props<'fish'>) {
   const [sel, setSel] = useState(-1);
   const g = useRounds(d.rounds, api, SAY.fish, { say: () => '' });
   useEffect(() => setSel(-1), [g.n, g.misses]);
-  const listen = (i: number) => {
+  const live = useLive(), told = useRef(false);
+  const listen = async (i: number) => {
     if (g.busy) return;
     sfx.pop();
     setSel(i);
-    say(text(g.r.fish[i].s));
+    const heard = await say(text(g.r.fish[i].s));
+    // the first time he also hears what the button is for
+    if (heard && live.current && !told.current) { told.current = true; api.host(SAY.red); }
   };
   const right = g.r.fish.findIndex((f) => f.s.id === g.r.s.id);
   return (
@@ -680,7 +701,7 @@ function Fishing({ d, api }: Props<'fish'>) {
             </motion.button>
           ))}
         </div>
-        <div className="actions"><Big disabled={sel < 0 || g.busy} onClick={() => { if (sel >= 0) g.answer(sel === right); }}>🎣 Catch this one!</Big></div>
+        <div className="actions"><motion.div className="grow8" {...swell(sel >= 0 && !g.busy)}><Big disabled={sel < 0 || g.busy} onClick={() => { if (sel >= 0) g.answer(sel === right); }}>🎣 Catch this one!</Big></motion.div></div>
       </Panel>
     </>
   );

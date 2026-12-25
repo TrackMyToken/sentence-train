@@ -33,7 +33,8 @@ const emoji = new Set([...readFileSync('src/ui/kit.tsx', 'utf8').matchAll(/^ {2}
 const missing = [...found].filter(([k]) => {
   if (k.startsWith('icon/')) return !emoji.has(k) && !has(k); // most are drawn as emoji
   if (k.startsWith('act/')) return !has(`${k}1`) || !has(`${k}2`); // two frames that move
-  if (/^people\/[a-z]+$/.test(k)) return !has(`${k}-talk`) || !has(`${k}-cheer`); // a friend, the game adds the pose
+  if (/^people\/(mum|momo|gpa|nana|mia)$/.test(k)) return !has(`${k}-talk`); // they only talk on the phone
+  if (/^people\/[a-z]+$/.test(k)) return !has(`${k}-talk`) || !has(`${k}-cheer`) || !has(`${k}-stand`); // a friend, the game adds the pose
   return !has(k);
 });
 console.log(`pictures used: ${found.size} | missing: ${missing.length}`);
