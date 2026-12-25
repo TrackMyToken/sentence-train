@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { say, sfx, stop } from '../engine/audio';
+import { useAgain } from '../engine/idle';
 import { askMic } from '../engine/mic';
 import { firstOf } from '../content/first';
 import { L } from '../content/lines';
@@ -22,6 +23,7 @@ export function Intro() {
     return ok;
   };
   const again = (i: number) => { stop(); sfx.tap(); hear(i); };
+  useAgain(() => talk(L.tapStart, 'happy'));
   useEffect(() => {
     let on = true;
     (async () => {

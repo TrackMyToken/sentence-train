@@ -9,6 +9,7 @@ import { HELLO, LSAY, MONSTERS, TSAY, callName } from '../content/together';
 import type { Call, GameData, Stop } from '../content/types';
 import { playVoice, say, sfx } from '../engine/audio';
 import { clock } from '../engine/hold';
+import { useIdle, useStuck } from '../engine/idle';
 import { Big, Confetti, Pic, pick, shuffle, wait } from '../ui/kit';
 import { ExplainGame } from './Explain';
 import { Panel, SayIt, hop, nudge, useBand, useIdeas, useLive, useRounds, useScript, wobble, type GameApi, type Go, type Props } from './rounds';
@@ -18,6 +19,7 @@ import { EarView, Mic, useQuick } from './Talk';
 
 /** rub, rub, rub: it glows, it shakes, and puff! */
 function Lamp({ onPuff }: { onPuff: () => void }) {
+  const idle = useIdle() > 0;
   const [heat, setHeat] = useState(0);
   const last = useRef<[number, number] | null>(null);
   const sum = useRef(0);
@@ -37,7 +39,7 @@ function Lamp({ onPuff }: { onPuff: () => void }) {
     last.current = p;
   };
   return (
-    <motion.button className="lamp8" aria-label="lamp" animate={{ rotate: heat > 0 ? [-3 - heat * 6, 3 + heat * 6] : [-2, 2] }} transition={{ duration: 0.5 - heat * 0.35, repeat: Infinity, repeatType: 'mirror' }}
+    <motion.button className={`lamp8 ${idle ? 'now9' : ''}`} aria-label="lamp" animate={{ rotate: heat > 0 ? [-3 - heat * 6, 3 + heat * 6] : [-2, 2] }} transition={{ duration: 0.5 - heat * 0.35, repeat: Infinity, repeatType: 'mirror' }}
       onPointerDown={() => { last.current = null; }} onPointerMove={rub} onClick={() => warm(0.22)}>
       <i style={{ opacity: 0.25 + heat * 0.75, scale: `${0.7 + heat * 0.6}` }} /><Pic k="sticker/lamp" />
       {[0, 1, 2, 3, 4].map((i) => <b key={i} style={{ opacity: heat > i / 5 ? 1 : 0, left: `${12 + i * 18}%`, top: `${[14, 2, -8, 4, 16][i]}%` }}>✨</b>)}
@@ -52,13 +54,14 @@ function Wish({ d, api }: Props<'wish'>) {
   const [n, setN] = useState(0);
   const [phase, setPhase] = useState<'rub' | 'give' | 'own' | 'say' | 'true' | 'ask' | 'dance'>('rub');
   const [misses, setMisses] = useState(0);
+  const stuck = useStuck(misses);
   const [got, setGot] = useState('');
   const [mine, setMine] = useState<Stop | null>(null);
   const [had, setHad] = useState<string[]>([]);
   const r = d.rounds[n];
   const speak = () => say(text(r.s), { voice: r.voice });
   useEffect(() => { s.run((go) => go(api.host(TSAY.wish))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const puff = () => s.run(async (go) => { sfx.magic(); setPhase('give'); setMisses(0); setGot(''); await go(wait(800)); await go(speak()); });
+  const puff = () => s.run(async (go) => { sfx.magic(); setPhase('give'); setMisses(0); setGot(''); await go(wait(800)); await go(speak()); if (!n) await go(api.host(TSAY.wishGive)); });
   const give = (id: string) => {
     if (!s.free()) return;
     s.run(async (go) => {
@@ -104,10 +107,10 @@ function Wish({ d, api }: Props<'wish'>) {
         {(phase === 'true' || phase === 'dance') && <Confetti />}
       </>, api.stage)}
       {phase === 'rub' && <Panel q="🪔 Rub the lamp!"><Lamp key={n} onPuff={puff} /></Panel>}
-      {phase === 'give' && <Panel q="✨ What helps? You are the genie!" hear={() => { if (s.free()) s.run((go) => go(speak())); }}>
-        <div className="acts n3">{r.options.map((o) => <motion.button key={n + o.id} aria-label={o.id} className={`actb ${got && o.id !== r.answer ? 'gone' : ''}`} {...nudge} {...wobble(misses > 1 && !got && o.id === r.answer)} onClick={() => give(o.id)}><Pic k={o.art} /></motion.button>)}</div>
+      {phase === 'give' && <Panel q="✨ What helps? You are the genie!" again={() => { if (s.free()) s.run(async (go) => { await go(speak()); await go(api.host(TSAY.wishGive)); }); }} hear={() => { if (s.free()) s.run((go) => go(speak())); }}>
+        <div className="acts n3">{r.options.map((o) => <motion.button key={n + o.id} aria-label={o.id} className={`actb ${got && o.id !== r.answer ? 'gone' : ''}`} {...nudge} {...wobble(stuck && !got && o.id === r.answer)} onClick={() => give(o.id)}><Pic k={o.art} /></motion.button>)}</div>
       </Panel>}
-      {phase === 'own' && <Panel q="💭 What do you want to do?" hear={() => { if (s.free()) s.run((go) => go(api.host(TSAY.wishAsk))); }}>
+      {phase === 'own' && <Panel q="💭 What do you want to do?" hear={() => { if (s.free()) s.run((go) => go(api.host(TSAY.wishAsk))); }} free>
         <div className="acts n3">{d.own.filter((x) => !had.includes(x.card)).map((x) => <motion.button key={x.card} aria-label={x.name} className="actb" {...nudge} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>
       </Panel>}
       {phase === 'say' && mine && <Panel q="🎤 Say your wish!">
@@ -127,6 +130,7 @@ function Ideas({ d, api }: Props<'ideas'>) {
   const band = useBand();
   const [n, setN] = useState(0);
   const [misses, setMisses] = useState(0);
+  const stuck = useStuck(misses);
   const [thrown, setThrown] = useState('');
   const [now, setNow] = useState('');
   const [fun, setFun] = useState(0);
@@ -179,11 +183,11 @@ function Ideas({ d, api }: Props<'ideas'>) {
         {own && fun >= most && <Confetti />}
       </>, api.stage)}
       {!own ? <Panel q="🤾 Throw it up to Gogo!" hear={() => { if (s.free()) s.run((go) => go(api.host(r.s))); }}>
-        <div className="acts n3">{r.options.map((o) => <motion.button key={n + o.id} aria-label={o.id} className={`actb toss ${thrown === o.id ? 'gone' : ''}`} drag dragSnapToOrigin whileDrag={{ scale: 1.15, zIndex: 9 }} {...wobble(misses > 1 && o.id === r.answer)} onDragEnd={(_, i) => { if (i.offset.y < -45 || i.velocity.y < -350) toss(o.id); }} onTap={() => toss(o.id)}><Pic k={o.art} /></motion.button>)}</div>
+        <div className="acts n3">{r.options.map((o) => <motion.button key={n + o.id} aria-label={o.id} className={`actb toss ${thrown === o.id ? 'gone' : ''}`} drag dragSnapToOrigin whileDrag={{ scale: 1.15, zIndex: 9 }} {...wobble(stuck && o.id === r.answer)} onDragEnd={(_, i) => { if (i.offset.y < -45 || i.velocity.y < -350) toss(o.id); }} onTap={() => toss(o.id)}><Pic k={o.art} /></motion.button>)}</div>
       </Panel> : mine ? <Panel q="🎤 Say your idea!">
         <div className="bulb8 on"><Pic k={mine.art} /></div>
         <SayIt key={mine.card} s={s} replay={false} onSaid={said} help={(go) => go(api.kid(mine.s))} />
-      </Panel> : <Panel q="💡 Pick an idea!">
+      </Panel> : <Panel q="💡 Pick an idea!" free>
         <div className="bulbs8">{d.own.filter((x) => !had.includes(x.card)).slice(0, 3).map((x) => <motion.button key={x.card} aria-label={x.name} className="bulb8" {...nudge} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>
       </Panel>}
     </>
@@ -196,6 +200,7 @@ function Hotel({ d, api }: Props<'hotel'>) {
   const ear = useQuick();
   const [n, setN] = useState(0);
   const [open, setOpen] = useState(-1);
+  const stuck = useStuck();
   const [shake, setShake] = useState(-1);
   const [no, setNo] = useState<number[]>([]);
   const [asks, setAsks] = useState(false);
@@ -266,7 +271,7 @@ function Hotel({ d, api }: Props<'hotel'>) {
     <>
       {createPortal(<>
         {[0, 1, 2].map((i) => (
-          <motion.button key={i} aria-label={`door ${i + 1}`} className={`door8 ${open === i ? 'open' : ''}`} style={{ left: `${23 + i * 18.5}%` }} animate={{ rotate: shake === i ? [-2, 2] : 0 }} transition={shake === i ? { duration: 0.09, repeat: Infinity, repeatType: 'mirror' } : {}} onClick={() => knock(i)}>
+          <motion.button key={i} aria-label={`door ${i + 1}`} data-hint={stuck && !asks && open < 0 && !no.includes(i) ? '' : undefined} className={`door8 ${open === i ? 'open' : ''}`} style={{ left: `${23 + i * 18.5}%` }} animate={shake === i || (stuck && !asks && open < 0 && !no.includes(i)) ? { rotate: [-2, 2] } : { rotate: 0 }} transition={shake === i || (stuck && !asks && open < 0 && !no.includes(i)) ? { duration: shake === i ? 0.09 : 0.35, repeat: Infinity, repeatType: 'mirror' } : {}} onClick={() => knock(i)}>
             <i>{open === i && <motion.span initial={{ y: 40 }} animate={{ y: [0, -5] }} transition={{ duration: 0.4, repeat: Infinity, repeatType: 'mirror' }}><Pic k={who(i)} /></motion.span>}</i>
             <u>{no.includes(i) ? '❌' : i + 1}</u>
           </motion.button>
@@ -274,12 +279,12 @@ function Hotel({ d, api }: Props<'hotel'>) {
         {line && <div className="said9">{line}</div>}
       </>, api.stage)}
       {!asks ? (
-        <Panel q={ear.ear ? '🎤 Ask!' : '🚪 Knock on a door!'} hear={() => { if (s.free()) s.run((go) => go(api.kid(r.q))); }}>
+        <Panel q={ear.ear ? '🎤 Ask!' : '🚪 Knock on a door!'} again={() => { if (s.free()) s.run(async (go) => { await go(api.host(TSAY.hotel)); await go(api.kid(r.q)); }); }} hear={() => { if (s.free()) s.run((go) => go(api.kid(r.q))); }}>
           <div className="quiz8"><Pic k={r.pic} /><b>❓</b></div>
           {ear.ear && <EarView ear={ear.ear} level={ear.level} />}
         </Panel>
       ) : (
-        <Panel q="💬 Yes or no?" hear={() => { if (s.free()) s.run((go) => tell(go, a.who, text(a.q))); }}>
+        <Panel q="💬 Yes or no?" hear={() => { if (s.free()) s.run((go) => tell(go, a.who, text(a.q))); }} free>
           <div className="quiz8"><Pic k={a.pic} /><b>❓</b></div>
           {ear.ear ? <EarView ear={ear.ear} level={ear.level} /> : <div className="acts n2">
             {[true, false].map((y) => <motion.button key={String(y)} aria-label={y ? 'yes' : 'no'} className={`actb yes9 ${yes === y ? 'on8' : ''}`} {...nudge} onClick={() => answer(y)}>{y ? '👍' : '👎'}</motion.button>)}
@@ -355,7 +360,7 @@ function Clock({ d, api }: Props<'clock'>) {
         : own > 2 ? <Panel q="🎧 Your day!"><Dial at={at} /></Panel>
           : mine ? <Panel q="🎤 Say it!">
             <SayIt key={own} s={s} replay={false} onSaid={said} help={(go) => go(api.kid(mine.s))} />
-          </Panel> : <Panel q={`${DAYTIME[own][0]} What do you do?`} hear={() => { if (s.free()) s.run((go) => go(api.host(TSAY.clockAsk[own]))); }}>
+          </Panel> : <Panel q={`${DAYTIME[own][0]} What do you do?`} hear={() => { if (s.free()) s.run((go) => go(api.host(TSAY.clockAsk[own]))); }} free>
             <div className="acts n3">{d.own[own].map((x) => <motion.button key={x.card} aria-label={x.name} className="actb" {...nudge} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>
           </Panel>}
     </>
@@ -371,6 +376,7 @@ function Phone({ d, api }: Props<'phone'>) {
   const [line, setLine] = useState('');
   const [typed, setTyped] = useState<number[]>([]);
   const [misses, setMisses] = useState(0);
+  const stuck = useStuck(misses), idle = useIdle() > 0;
   const calls: Call[] = [...d.calls, d.dial, d.last];
   const c = calls[n], num = d.dial.number;
   const ideas = useIdeas(s, api, c.turn);
@@ -379,13 +385,13 @@ function Phone({ d, api }: Props<'phone'>) {
   useEffect(() => {
     if (phase !== 'ring' || s.busy) return;
     let on = true;
-    (async () => { while (on) { sfx.bell(); await wait(1500); } })();
+    (async () => { while (on) { sfx.bell(); await wait(1500, 'by'); } })();
     return () => { on = false; };
   }, [phase, s.busy]);
   useEffect(() => { s.run((go) => go(api.host(TSAY.phone))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const talk = async (go: Go) => { setPhase('talk'); await tell(go, c.turn.q); };
   const pickUp = () => { if (!s.free()) return; s.run(async (go) => { sfx.pop(); setPhase('call'); await go(wait(300)); await tell(go, c.hello); await go(ear.hear(() => api.kid(HELLO))); await talk(go); }); };
-  const said = () => s.run(async (go) => { sfx.yay(); await tell(go, c.turn.re); setPhase('bye'); await tell(go, c.bye); });
+  const said = () => s.run(async (go) => { sfx.yay(); await tell(go, c.turn.re); setPhase('bye'); await tell(go, c.bye); if (!n) await go(api.host(TSAY.phoneBye)); });
   const hangUp = () => {
     if (!s.free()) return;
     s.run(async (go) => {
@@ -425,16 +431,16 @@ function Phone({ d, api }: Props<'phone'>) {
             : <motion.div className="caller8" initial={{ scale: 0 }} animate={{ scale: 1 }}><Pic k={pose} /></motion.div>}
         {line && <div className="said9">{line}</div>}
       </>, api.stage)}
-      {phase === 'ring' && <Panel q="📞 Pick up!"><motion.button className="call8 up" aria-label="pick up" {...nudge} {...hop} onClick={pickUp}>📞</motion.button></Panel>}
+      {phase === 'ring' && <Panel q="📞 Pick up!" again={() => { if (s.free()) s.run((go) => go(api.host(TSAY.phone))); }}><motion.button className={`call8 up ${idle ? 'now9' : ''}`} aria-label="pick up" {...nudge} {...hop} onClick={pickUp}>📞</motion.button></Panel>}
       {phase === 'call' && <Panel q="👋 Say hello!">{ear.ear ? <EarView ear={ear.ear} level={ear.level} /> : <div className="puff9">📱</div>}</Panel>}
       {phase === 'talk' && <Panel q="💬 Talk on the phone!">
         {ideas.cards}
-        <Mic key={n} disabled={s.busy} replay={false} onSaid={said} help={ideas.help} />
+        <Mic key={n} disabled={s.busy} replay={false} onSaid={said} help={ideas.help} nothing={ideas.or(said)} />
         <div className="actions"><Big kind="soft" onClick={again}>🔊 Again</Big><Big kind="yes" onClick={() => { if (s.free()) said(); }}>✅ Said it!</Big></div>
       </Panel>}
-      {phase === 'bye' && <Panel q="👋 Say bye, and hang up!"><motion.button className="call8 down" aria-label="hang up" {...nudge} onClick={hangUp}>📞</motion.button></Panel>}
-      {phase === 'dial' && <Panel q="🔢 Listen and dial!" hear={() => { if (s.free()) s.run((go) => go(say(NUM[num[typed.length]] ?? ''))); }}>
-        <div className="keys8">{[1, 2, 3, 4, 5].map((k) => <motion.button key={k} aria-label={`key ${k}`} {...nudge} {...wobble(misses > 1 && k === num[typed.length])} onClick={() => press(k)}>{k}<i>{'●'.repeat(k)}</i></motion.button>)}</div>
+      {phase === 'bye' && <Panel q="👋 Say bye, and hang up!" again={() => { if (s.free()) s.run((go) => go(api.host(TSAY.phoneBye))); }}><motion.button className={`call8 down ${idle && !s.busy ? 'now9' : ''}`} aria-label="hang up" {...nudge} {...(s.busy ? {} : hop)} onClick={hangUp}>📞</motion.button></Panel>}
+      {phase === 'dial' && <Panel q="🔢 Listen and dial!" again={() => { if (s.free()) s.run(async (go) => { await go(api.host(TSAY.phoneDial)); await go(say(NUM[num[typed.length]] ?? '')); }); }} hear={() => { if (s.free()) s.run((go) => go(say(NUM[num[typed.length]] ?? ''))); }}>
+        <div className="keys8">{[1, 2, 3, 4, 5].map((k) => <motion.button key={k} aria-label={`key ${k}`} {...nudge} {...wobble(stuck && k === num[typed.length])} onClick={() => press(k)}>{k}<i>{'●'.repeat(k)}</i></motion.button>)}</div>
       </Panel>}
     </>
   );
@@ -450,6 +456,7 @@ function Scope({ d, api }: Props<'scope'>) {
   const [misses, setMisses] = useState(0);
   const [tell, setTell] = useState(false);
   const [seen, setSeen] = useState<string>('');
+  const stuck = useStuck(misses);
   const sc = d.scenes[k], q = sc.asks[Math.min(n, sc.asks.length - 1)];
   useEffect(() => { s.run(async (go) => { await go(api.host(LSAY.scope)); await go(api.host(q.q)); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   const push = (by: number) => {
@@ -491,8 +498,8 @@ function Scope({ d, api }: Props<'scope'>) {
         <SayIt s={s} secs={16} onSaid={told} help={help} />
       </Panel> : <Panel q={q.count ? '🔢 How many?' : '👀 Is it there?'} hear={() => { if (s.free()) s.run((go) => go(api.host(q.q))); }}>
         <div className="slide8"><button aria-label="left" onClick={() => push(1)}>⬅️</button><button aria-label="right" onClick={() => push(-1)}>➡️</button></div>
-        {q.count ? <div className="keys8 five">{[1, 2, 3, 4, 5].map((v) => <motion.button key={v} aria-label={`${v}`} className={seen === String(v) ? 'on8' : ''} {...nudge} {...wobble(misses > 1 && v === q.n)} onClick={() => answer(v)}>{v}<i>{'●'.repeat(v)}</i></motion.button>)}</div>
-          : <div className="acts n2">{[1, 0].map((v) => <motion.button key={v} aria-label={v ? 'yes' : 'no'} className={`actb yes9 ${seen === String(v) ? 'on8' : ''}`} {...nudge} {...wobble(misses > 1 && v === q.n)} onClick={() => answer(v)}>{v ? '👍' : '👎'}</motion.button>)}</div>}
+        {q.count ? <div className="keys8 five">{[1, 2, 3, 4, 5].map((v) => <motion.button key={v} aria-label={`${v}`} className={seen === String(v) ? 'on8' : ''} {...nudge} {...wobble(stuck && v === q.n)} onClick={() => answer(v)}>{v}<i>{'●'.repeat(v)}</i></motion.button>)}</div>
+          : <div className="acts n2">{[1, 0].map((v) => <motion.button key={v} aria-label={v ? 'yes' : 'no'} className={`actb yes9 ${seen === String(v) ? 'on8' : ''}`} {...nudge} {...wobble(stuck && v === q.n)} onClick={() => answer(v)}>{v ? '👍' : '👎'}</motion.button>)}</div>}
       </Panel>}
     </>
   );
@@ -507,6 +514,7 @@ function Guess({ d, api }: Props<'guess'>) {
   const [lit, setLit] = useState<string[]>([]);
   const [misses, setMisses] = useState(0);
   const [found, setFound] = useState('');
+  const stuck = useStuck(misses);
   const [mine, setMine] = useState('');
   const [own, setOwn] = useState<'' | 'pick' | 'tell' | 'is' | 'more' | 'yes'>('');
   const r = d.rounds[Math.min(n, d.rounds.length - 1)], c = r.clues[Math.min(j, r.clues.length - 1)];
@@ -564,10 +572,10 @@ function Guess({ d, api }: Props<'guess'>) {
         <SayIt key={own} s={s} replay={false} secs={own === 'tell' ? 14 : 9} onSaid={told} help={help} />
       </Panel> : own === 'is' || own === 'yes' ? <Panel q="🤔 Is it your friend?">
         <div className="quiz8"><Pic k={mine} /><b>🤫</b></div>
-        <div className="acts n2">{[true, false].map((y) => <motion.button key={String(y)} aria-label={y ? 'yes' : 'no'} className="actb yes9" {...nudge} onClick={() => judge(y)}>{y ? '👍' : '👎'}</motion.button>)}</div>
-      </Panel> : <Panel q={own ? '🤫 Pick your secret friend!' : '👆 Who can it be? Tap them all!'} hear={own ? undefined : () => { if (s.free()) s.run((go) => go(api.host(c.s))); }}>
+        <div className="acts n2">{[true, false].map((y) => <motion.button key={String(y)} aria-label={y ? 'yes' : 'no'} className="actb yes9" {...nudge} {...wobble(stuck && y === (own === 'yes'))} onClick={() => judge(y)}>{y ? '👍' : '👎'}</motion.button>)}</div>
+      </Panel> : <Panel q={own ? '🤫 Pick your secret friend!' : '👆 Who can it be? Tap them all!'} hear={own ? undefined : () => { if (s.free()) s.run((go) => go(api.host(c.s))); }} free={!!own}>
         <div className="faces8">{d.faces.map((f) => (
-          <motion.button key={f.id} aria-label={f.id} className={`${out.includes(f.id) ? 'out' : ''} ${lit.includes(f.id) ? 'on8' : ''}`} {...nudge} {...wobble(!own && misses > 1 && c.fits.includes(f.id) && !lit.includes(f.id) && !out.includes(f.id))} onClick={() => tap(f.id)}><Pic k={f.art} /></motion.button>
+          <motion.button key={f.id} aria-label={f.id} className={`${out.includes(f.id) ? 'out' : ''} ${lit.includes(f.id) ? 'on8' : ''}`} {...nudge} {...wobble(!own && stuck && c.fits.includes(f.id) && !lit.includes(f.id) && !out.includes(f.id))} onClick={() => tap(f.id)}><Pic k={f.art} /></motion.button>
         ))}</div>
       </Panel>}
     </>
@@ -589,21 +597,24 @@ function Drop({ d, api }: Props<'drop'>) {
   const r = d.rounds[Math.min(n, d.rounds.length - 1)];
   /** after three mistakes she flies to the right one herself */
   const [guide, setGuide] = useState(false);
+  const stuck = useStuck(misses);
   const spot = (i: number) => 31 + i * 19, right = spot(r.crowd.findIndex((o) => o.name === r.owner));
-  const up = tell < 0 && !fall && !glad, flying = up && !guide;
-  useEffect(() => { s.run(async (go) => { await go(api.host(LSAY.drop)); await go(api.host(r.s)); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  /** first she stands there and tells him what to do, then she flies off with the first thing */
+  const [off, setOff] = useState(false);
+  const up = off && tell < 0 && !fall && !glad, flying = up && !guide;
+  useEffect(() => { s.run(async (go) => { await go(api.host(LSAY.drop)); setOff(true); await go(api.host(r.s)); }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   // forth and back; after a mistake a little slower
   useEffect(() => {
     if (!flying) return;
     let on = true, dir = 1;
     (async () => {
       for (let last = clock(), rest = 0; on && live.current;) {
-        await wait(33);
-        const now = clock(), was = x.get(), v = was + dir * (now - last) * 0.001 * (misses > 1 ? 9 : misses ? 13 : 17);
+        await wait(33, 'by');
+        const now = clock(), was = x.get(), v = was + dir * (now - last) * 0.001 * (stuck ? 9 : misses ? 13 : 17);
         last = now;
         if (!on || now < rest) continue;
         // after two mistakes she waits for a moment over the right one
-        if (misses > 1 && was !== right && (was - right) * (v - right) <= 0) { rest = now + 2200; x.set(right); continue; }
+        if (stuck && was !== right && (was - right) * (v - right) <= 0) { rest = now + 2200; x.set(right); continue; }
         if (v > 78) dir = -1;
         if (v < 22) dir = 1;
         x.set(Math.max(22, Math.min(78, v)));
@@ -611,7 +622,7 @@ function Drop({ d, api }: Props<'drop'>) {
     })();
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flying, misses]);
+  }, [flying, misses, stuck]);
   const drop = () => {
     if (!s.free() || !flying) return;
     s.run(async (go) => {
@@ -666,14 +677,14 @@ function Drop({ d, api }: Props<'drop'>) {
   return (
     <>
       {createPortal(<>
-        {tell < 0 && r.crowd.map((o, i) => <motion.span key={n + o.name} className="owner8" style={{ left: `${spot(i)}%` }} initial={{ y: 90 }}  animate={glad === o.name ? { y: [0, -14] } : misses > 1 && up && o.name === r.owner ? { y: [0, -8] } : { y: 0 }} transition={glad === o.name ? { duration: 0.25, repeat: Infinity, repeatType: 'mirror' } : misses > 1 && up && o.name === r.owner ? { duration: 0.4, repeat: Infinity, repeatType: 'mirror' } : {}}><Pic k={o.art} /></motion.span>)}
-        {up && <motion.span className="fly8" style={{ left }}><motion.i animate={{ y: [0, -7] }} transition={{ duration: 0.22, repeat: Infinity, repeatType: 'mirror' }}><Pic k="people/maggie-cheer" /></motion.i><Pic k={r.thing} className="held" /></motion.span>}
+        {tell < 0 && r.crowd.map((o, i) => <motion.span key={n + o.name} data-hint={stuck && up && o.name === r.owner ? '' : undefined} className="owner8" style={{ left: `${spot(i)}%` }} initial={{ y: 90 }}  animate={glad === o.name ? { y: [0, -14] } : stuck && up && o.name === r.owner ? { y: [0, -8] } : { y: 0 }} transition={glad === o.name ? { duration: 0.25, repeat: Infinity, repeatType: 'mirror' } : stuck && up && o.name === r.owner ? { duration: 0.4, repeat: Infinity, repeatType: 'mirror' } : {}}><Pic k={o.art} /></motion.span>)}
+        {up && <motion.span className="fly8" data-away="maggie" style={{ left }}><motion.i animate={{ y: [0, -7] }} transition={{ duration: 0.22, repeat: Infinity, repeatType: 'mirror' }}><Pic k="people/maggie-cheer" /></motion.i><Pic k={r.thing} className="held" /></motion.span>}
         {fall && <motion.span className="fall8" style={{ left: `${fall.x}%` }} initial={{ top: '30%', rotate: 0 }} animate={{ top: '62%', rotate: 360 }} transition={{ duration: 0.6, ease: 'easeIn' }}><Pic k={r.thing} /></motion.span>}
         {tell >= 0 && <motion.div key={tell} className="dream8" initial={{ scale: 0 }} animate={{ scale: 1 }}><Pic k={t.art} /></motion.div>}
         {line && <div className="said9">{line}</div>}
         {tell < 0 && <button className="tapall8" aria-label="stage" onClick={drop} />}
       </>, api.stage)}
-      {tell < 0 ? <Panel q="🪶 Over the right one: drop!" hear={() => { if (s.free()) s.run((go) => go(api.host(r.s))); }}>
+      {tell < 0 ? <Panel q="🪶 Over the right one: drop!" again={() => { if (s.free()) s.run(async (go) => { setOff(false); await go(api.host(LSAY.drop)); setOff(true); await go(api.host(r.s)); }); }} hear={() => { if (s.free()) s.run((go) => go(api.host(r.s))); }}>
         <motion.button className="drop8" aria-label="drop" {...nudge} onPointerDown={drop}>⬇️<b>Drop!</b></motion.button>
       </Panel> : <Panel q="🎤 Whose is it?">
         <SayIt key={tell} s={s} onSaid={said} help={(go) => go(api.kid(t.s))} />
@@ -730,7 +741,7 @@ function Contest({ d, api }: Props<'contest'>) {
           <i />{r.two.map((t, i) => <span key={n + t.name} style={{ [i ? 'right' : 'left']: 0, width: `${t.size}%` }}><Pic k={t.art} />{star(i)}</span>)}
         </motion.div><u />
       </div>, api.stage)}
-      {ear.ear ? <Panel q="🎤 Now you say it!"><EarView ear={ear.ear} level={ear.level} /></Panel> : <Panel q={race ? '🏁 Tap the winner!' : r.kind === 'tall' ? '📏 Tap one!' : '⚖️ Tap one!'} hear={() => { if (s.free()) s.run((go) => go(api.host(r.q))); }}>
+      {ear.ear ? <Panel q="🎤 Now you say it!"><EarView ear={ear.ear} level={ear.level} /></Panel> : <Panel q={race ? '🏁 Tap the winner!' : r.kind === 'tall' ? '📏 Tap one!' : '⚖️ Tap one!'} hear={() => { if (s.free()) s.run((go) => go(api.host(r.q))); }} free={bet < 0}>
         <div className="acts n2">{r.two.map((t, i) => <motion.button key={n + t.name} aria-label={t.name} className={`actb ${bet === i ? 'on8' : ''}`} {...nudge} onClick={() => choose(i)}><Pic k={t.art} /></motion.button>)}</div>
       </Panel>}
     </>
@@ -747,6 +758,7 @@ function Crown({ d, api }: Props<'crown'>) {
   const [on, setOn] = useState(-1);
   const [held, setHeld] = useState(false);
   const [last, setLast] = useState(false);
+  const stuck = useStuck(misses);
   const r = d.rounds[n];
   useEffect(() => {
     setMisses(0); setOn(-1); setHeld(false); setAct(-1);
@@ -788,14 +800,14 @@ function Crown({ d, api }: Props<'crown'>) {
     <>
       {createPortal(<>
         {!last && r.three.map((t, i) => (
-          <motion.button key={n + t.name} data-hero={i} aria-label={t.name} className="hero8" style={{ left: `${31 + i * 19}%`, width: `${t.size}%` }} {...(act === i ? { animate: motionOf(t), transition: { duration: r.kind === 'fast' && i === r.win ? 0.35 : 0.8 } } : wobble(misses > 1 && on < 0 && i === r.win))} onClick={() => show(i)}>
+          <motion.button key={n + t.name} data-hero={i} aria-label={t.name} className="hero8" style={{ left: `${31 + i * 19}%`, width: `${t.size}%` }} {...(act === i ? { animate: motionOf(t), transition: { duration: r.kind === 'fast' && i === r.win ? 0.35 : 0.8 } } : wobble(stuck && on < 0 && i === r.win))} onClick={() => show(i)}>
             <Pic k={t.art} />{on === i && <motion.i initial={{ y: -60, scale: 1.6 }} animate={{ y: 0, scale: 1 }}><Pic k="sticker/crown" /></motion.i>}
           </motion.button>
         ))}
         {act >= 0 && r.kind === 'loud' && <div className="said9" style={{ fontSize: `${2.5 + (r.three[act].size / big) * 5}cqw` }}>{r.three[act].noise}</div>}
         {last && <><motion.div className="dream8" initial={{ scale: 0 }} animate={{ scale: 1, y: [0, -9] }} transition={{ y: { duration: 0.4, repeat: Infinity, repeatType: 'mirror' } }}><Pic k="people/leo-jump" /></motion.div><motion.span className="king8" initial={{ top: '-30%' }} animate={{ top: '2%' }}><Pic k="sticker/crown" /></motion.span><Confetti /></>}
       </>, api.stage)}
-      {ear.ear ? <Panel q="🎤 Now you say it!"><EarView ear={ear.ear} level={ear.level} /></Panel> : <Panel q="👑 Carry the crown!" hear={() => { if (s.free()) s.run((go) => go(api.host(r.q))); }}>
+      {ear.ear ? <Panel q="🎤 Now you say it!"><EarView ear={ear.ear} level={ear.level} /></Panel> : <Panel q="👑 Carry the crown!" again={() => { if (s.free()) s.run(async (go) => { await go(api.host(LSAY.crown)); await go(api.host(r.q)); }); }} hear={() => { if (s.free()) s.run((go) => go(api.host(r.q))); }}>
         <div className="crowns8">{on < 0 && !last && <motion.button key={`${n}${misses}`} aria-label="crown" className={held ? 'held' : ''} drag dragSnapToOrigin whileDrag={{ scale: 1.2 }} onDragEnd={(_, i) => letGo(i.point.x - window.scrollX, i.point.y - window.scrollY)} onTap={() => { if (s.free()) { sfx.pop(); setHeld(true); } }}><Pic k="sticker/crown" /></motion.button>}</div>
       </Panel>}
     </>

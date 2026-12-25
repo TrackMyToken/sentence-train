@@ -1,5 +1,5 @@
 import { busy, sfx, soundMachine, soundMode } from './audio';
-import { away, onBreak, onScreen, wait } from './hold';
+import { away, clock, onBreak, onScreen, wait } from './hold';
 
 /*
  * The child's own voice: record a few seconds and hand back a link to play it.
@@ -34,6 +34,11 @@ export async function askMic(): Promise<void> {
   if (allowed === null) closeMic(await openMic());
 }
 
+/** is this a breath? The longer he tries, the softer it may be */
+export function puffs() {
+  const from = clock();
+  return (level: number) => level > Math.max(0.1, 0.35 - (clock() - from) / 60000);
+}
 /** listens for blowing (a long loud breath) and tells how strong it is, 0 to 1; resolves to a stop function */
 export async function listenBlow(onLevel: (v: number) => void): Promise<(() => void) | null> {
   const stream = await openMic();

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { say, sfx } from '../engine/audio';
+import { say, sayLast, sfx } from '../engine/audio';
+import { useAgain, useStuck } from '../engine/idle';
 import { ideasOf } from '../content/build';
 import { MUM } from '../content/practice';
 import { PRAISE } from '../content/lines';
@@ -51,7 +52,8 @@ export function useScript() {
     try {
       await fn(async (p) => { const r = await p; if (!live.current || my !== turn.current) throw GONE; return r; });
     } catch (e) { if (e === GONE) return; throw e; }
-    if (then === 'busy') return;
+    // its last line began another script: that one is in charge now
+    if (then === 'busy' || my !== turn.current) return;
     if (later.current) { run(later.current); return; }
     gate.current = false;
     setBusy(false);
@@ -71,17 +73,19 @@ export function useScript() {
   return { busy, run, free: () => !gate.current, soon, waiting, forget, help, helps };
 }
 /** "now this one": the button to press swells, for a child who cannot read what stands on it */
-export const swell = (on: boolean) => (on ? { animate: { scale: [1, 1.09] }, transition: { duration: 0.45, repeat: Infinity, repeatType: 'mirror' as const } } : { animate: { scale: 1 }, transition: { duration: 0.15 } });
-export const wobble = (on: boolean) => (on ? { animate: { rotate: [-5, 5], scale: 1.1 }, transition: { duration: 0.35, repeat: Infinity, repeatType: 'mirror' as const } } : { animate: { rotate: 0, scale: 1 }, transition: { duration: 0.15 } });
+export const swell = (on: boolean) => (on ? { 'data-hint': '', animate: { scale: [1, 1.09] }, transition: { duration: 0.45, repeat: Infinity, repeatType: 'mirror' as const } } : { animate: { scale: 1 }, transition: { duration: 0.15 } });
+/** the right one shows itself (`data-hint`: so that a test finds it) */
+export const wobble = (on: boolean) => (on ? { 'data-hint': '', animate: { rotate: [-5, 5], scale: 1.1 }, transition: { duration: 0.35, repeat: Infinity, repeatType: 'mirror' as const } } : { animate: { rotate: 0, scale: 1 }, transition: { duration: 0.15 } });
 
 /**
  * Rounds with one right answer: the host says the sentence, the child picks,
- * a wrong pick gets "Listen again", and after two the right one wobbles.
+ * a wrong pick gets "Listen again", and after two the right one wobbles. It also wobbles when he does nothing for a long time.
  */
 export function useRounds<R extends { s: Sentence; card: string }>(rounds: R[], api: GameApi, intro: string, opts: { by?: 'host' | 'kid'; say?: (r: R) => Line; end?: () => Promise<unknown> | void } = {}) {
   const live = useLive();
   const [n, setN] = useState(0);
   const [misses, setMisses] = useState(0);
+  const stuck = useStuck(misses);
   const [busy, setBusy] = useState(true);
   const [won, setWon] = useState(false);
   const gate = useRef(true);
@@ -119,16 +123,24 @@ export function useRounds<R extends { s: Sentence; card: string }>(rounds: R[], 
     lock(false);
     ask(n + 1);
   };
-  return { n, r: rounds[n], misses, busy, won, hint: misses > 1 && !won, answer, hear: () => { if (!gate.current) ask(n); } };
+  return { n, r: rounds[n], misses, busy, won, hint: stuck && !won, answer, hear: () => { if (!gate.current) ask(n); } };
 }
 
-export const Panel = ({ q, children, hear }: { q: string; children?: ReactNode; hear?: () => void }) => (
-  <div className="ask">
-    <div className="askq">{q}</div>
-    {children}
-    {hear && <div className="actions"><Big kind="soft" onClick={hear}>🔊 Hear it</Big></div>}
-  </div>
-);
+/**
+ * What stands under the picture. When he does nothing, he hears `again`, or the same as from the button (`hear`),
+ * or the last sentence that was said. `free`: there is no wrong answer, so everything that he can take hops.
+ */
+export function Panel({ q, children, hear, again, free }: { q: string; children?: ReactNode; hear?: () => void; again?: () => unknown; free?: boolean }) {
+  useAgain(again ?? hear ?? (children ? sayLast : null), true);
+  const stuck = useStuck();
+  return (
+    <div className={`ask ${free && stuck ? 'pick9' : ''}`}>
+      <div className="askq">{q}</div>
+      {children}
+      {hear && <div className="actions"><Big kind="soft" onClick={hear}>🔊 Hear it</Big></div>}
+    </div>
+  );
+}
 
 export type Go = <T>(p: Promise<T>) => Promise<T>;
 
@@ -158,22 +170,25 @@ export function SayIt({ s, help, children, ...mic }: { s: ReturnType<typeof useS
 export function useIdeas(s: ReturnType<typeof useScript>, api: GameApi, t: Pick<Turn, 'hint' | 'ideas'>, after?: () => void, /** the game listens by itself */ ear?: ReturnType<typeof useQuick>) {
   const list = ideasOf(t);
   const [on, setOn] = useState(-1);
+  /** how many pictures he tapped himself and heard: when he says nothing then, or after the fourth, the last one is his answer */
+  const mine = useRef(0), answer = useRef<(() => void) | null>(null);
   /** the friend tells him that he can tap them; `leo`: Leo shows it first */
   const [show, setShow] = useState<'leo' | 'you' | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setOn(-1); setShow(null); if (ear) ear.forget(); else s.forget(); }, [t]);
+  useEffect(() => { setOn(-1); setShow(null); mine.current = 0; if (ear) ear.forget(); else s.forget(); }, [t]);
   const tell = async (go: Go, i: number) => { setOn(i); await go(api.kid(list[i].text)); after?.(); };
   /** the picture lights up at once; Leo says it as soon as the friend has finished */
-  const choose = (i: number) => {
+  const choose = (i: number, his?: boolean) => {
     setOn(i);
-    if (ear) ear.first(() => tell((p) => p, i)); else s.soon((go) => tell(go, i));
+    if (ear) { ear.first(() => tell((p) => p, i)); return; }
+    s.soon(async (go) => { await tell(go, i); if (his && ++mine.current > 3) { setOn(i); answer.current?.(); } });
   };
   const cards = (
     <>
       <div className="ideas9">
         {list.map((x, i) => (
           <motion.button key={x.text} aria-label={`idea: ${x.text}`} className={on === i ? 'on' : ''} initial={{ scale: 0 }} animate={show === 'you' ? { scale: 1.06, rotate: [-4, 4] } : { scale: 1, rotate: 0 }}
-            transition={show === 'you' ? { duration: 0.3, repeat: Infinity, repeatType: 'mirror', delay: i * 0.08 } : { duration: 0.25, delay: on < 0 ? i * 0.12 : 0 }} whileTap={{ scale: 0.9 }} onClick={() => { sfx.tap(); choose(i); }}>
+            transition={show === 'you' ? { duration: 0.3, repeat: Infinity, repeatType: 'mirror', delay: i * 0.08 } : { duration: 0.25, delay: on < 0 ? i * 0.12 : 0 }} whileTap={{ scale: 0.9 }} onClick={() => { sfx.tap(); choose(i, true); }}>
             <Pic k={x.art} />
             {show === 'leo' && !i && <motion.i className="hand9" aria-hidden initial={{ y: 30, opacity: 0 }} animate={{ y: [18, 0], opacity: 1 }} transition={{ opacity: { duration: 0.2 }, y: { duration: 0.4, repeat: Infinity, repeatType: 'mirror' } }}>👆</motion.i>}
           </motion.button>
@@ -182,7 +197,7 @@ export function useIdeas(s: ReturnType<typeof useScript>, api: GameApi, t: Pick<
       <p className="tip9">{on >= 0 ? `“${list[on].text}”` : 'Tap a picture for an answer, or say your own!'}</p>
     </>
   );
-  return { cards, tell, setShow, help: () => choose(Math.max(on, 0)) };
+  return { cards, tell, setShow, help: () => choose(Math.max(on, 0)), /** the game's own "he answered": the picture that he tapped counts, too */ or: (go: () => void) => { answer.current = go; return () => { if (mine.current && s.free()) go(); }; } };
 }
 export const nudge = { whileTap: { scale: 0.88 } };
 export const hop = { animate: { y: [0, -12] }, transition: { duration: 0.3, repeat: Infinity, repeatType: 'mirror' as const } };

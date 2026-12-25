@@ -22,6 +22,10 @@ export const L = {
   hello: 'Hello! Look what comes today!',
   way: { old: 'First, we remember!', story: 'Then comes a story!', firstStory: 'First comes a story!', games: 'Then we play games!', magic: 'Then come the magic words!', talk: 'And then, you talk!' },
   helloAgain: 'Hello! First, we remember!',
+  /** he does nothing on a page where only the big button goes on */
+  tapStart: 'Tap the big button, and let’s go!',
+  /** behind the "?" there is only something to read */
+  grownUp: 'This page is for a grown-up! Tap the green button!',
   /** after that, before the words of today */
   fresh: 'And now, something new!',
   /** the same on a review day */

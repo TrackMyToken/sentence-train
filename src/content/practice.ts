@@ -30,16 +30,16 @@ export const PARK: World = {
 
 /** everything the host (Mum, Grandpa…) says during practice (shared with scripts/voice.ts) */
 export const MUM = {
-  box: 'What is in the box?',
+  box: 'What is in the box? Tap it!',
   whatIs: 'What is it, Leo?',
   catch: (n: string) => `Catch the ${n}!`,
   snap: (n: string) => `Take a photo of the ${n}!`,
   wait: 'Wait for it!',
   pop: 'Listen! Pop the right balloon!',
-  paint: 'Listen, then paint it!',
+  paint: 'Listen, and tap the right colour!',
   paintFree: 'Now you choose! Paint it any colour!',
   oops: 'Oops! Listen again!',
-  face: 'Listen, then make my face!',
+  face: 'Listen, then make my face! First the eyes, then the mouth!',
   seek: 'Who is hiding? Tap a bush!',
   heShe: 'Is it he or she?',
   board: 'Listen, and tap! Who gets on the train?',

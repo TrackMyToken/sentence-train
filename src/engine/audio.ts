@@ -231,6 +231,14 @@ export function say(text: string, opts: { words?: string[]; onWord?: WordTick; r
   return done;
 }
 
+/** a line during a break: the one that stands still keeps its place. Call it in the tap itself; the function that comes back ends it. */
+export function aside(text: string): () => void {
+  if (muted || typeof Audio === 'undefined') return () => {};
+  const other = new Audio(clipUrl(text));
+  other.play().catch(() => {});
+  return () => other.pause();
+}
+
 /** One word from a sentence: a comma belongs to the sentence, not to the word */
 export const sayWord = (t: string) => say(t.replace(/,/g, ''));
 

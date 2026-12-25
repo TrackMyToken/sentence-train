@@ -930,7 +930,8 @@ export function placesOf(m: Magic, n: number): Which[] {
 export function placeOf(m: Magic, known: Known, n: number): Which | undefined {
   const all = placesOf(m, n), other = all.filter((w) => w !== 'day');
   if (all[0] === 'day' && (!known[m.id]?.n || !other.length)) return 'day';
-  return other[Math.floor(Math.random() * other.length)];
+  // not by chance: the start page loads it before the lesson begins
+  return other[(n + (known[m.id]?.n ?? 0)) % other.length];
 }
 /** days until he is asked again: every time he remembers it, the break gets longer */
 const BREAK = [0.5, 2, 5, 10, 20, 40];
@@ -939,6 +940,9 @@ export function dueMagic(known: Known, now = Date.now()): Magic[] {
   const due = (m: Magic) => (now - known[m.id].at) / 864e5 / BREAK[Math.min(known[m.id].n, BREAK.length - 1)];
   return MAGIC.filter((m) => known[m.id]).sort((a, b) => due(b) - due(a));
 }
+
+/** words of an earlier day that he has never met: he played that day before the words were there, or he skipped them */
+export const lateMagic = (known: Known, n: number): Magic | undefined => MAGIC.slice(0, n - 1).find((m) => !known[m.id]);
 
 /** every line that is spoken in these scenes, for scripts/voice.ts */
 export function magicLines(): [string, Voice][] {

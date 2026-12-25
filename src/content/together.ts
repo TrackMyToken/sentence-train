@@ -9,6 +9,7 @@ import type { Call, Episode, Sentence, Voice } from './types';
  */
 export const TSAY = {
   wish: 'Now you are the genie! Rub the lamp, and a friend comes!',
+  wishGive: 'What does your friend need? Tap it!',
   wishRub: 'Rub the lamp again!',
   wishOwn: 'And now you! What is your wish?',
   wishSay: 'Say it to the lamp!',
@@ -38,7 +39,8 @@ export const TSAY = {
   clockShow: 'This is your day! Listen!',
   clockEnd: 'What a great day!',
   phone: 'Ring, ring! Pick up the telephone!',
-  phoneDial: 'Now you call a friend! Listen to the number!',
+  phoneBye: 'Say bye, bye! And tap the red telephone!',
+  phoneDial: 'Now you call a friend! Listen to the numbers, and tap them!',
   phoneEnd: 'Phew! No more calls! You are the best!',
 };
 
@@ -114,7 +116,7 @@ const PLAY: Record<Exclude<Together, 'scope' | 'guess' | 'drop' | 'contest' | 'c
       };
     },
     lines: (d) => [
-      ...by([TSAY.wish, TSAY.wishRub, TSAY.wishOwn, TSAY.wishSay, TSAY.abra, TSAY.wishMore, TSAY.wishMe, TSAY.wishEnd, TSAY.wishAsk], H(d)), [TSAY.wishAsk, K(d)],
+      ...by([TSAY.wish, TSAY.wishGive, TSAY.wishRub, TSAY.wishOwn, TSAY.wishSay, TSAY.abra, TSAY.wishMore, TSAY.wishMe, TSAY.wishEnd, TSAY.wishAsk], H(d)), [TSAY.wishAsk, K(d)],
       ...d.cards.flatMap((c): [string, Voice][] => { const g = GIFTS[c.thing!.name]; return [[text(c.s), K(d)], ...(g ? by([text(c.s), TSAY.thanks], g.voice) : [])]; }),
     ],
   },
@@ -160,7 +162,7 @@ const PLAY: Record<Exclude<Together, 'scope' | 'guess' | 'drop' | 'contest' | 'c
     hoot: 'Eight telephones! Help!', caption: 'Ring, ring! Hello!',
     build: () => ({ g: 'phone', calls: shuffle(CALLS).slice(0, 2), dial: DIALS[rnd(DIALS.length)], last: DINNER }),
     lines: (d) => [
-      ...by([TSAY.phone, TSAY.phoneDial, TSAY.phoneEnd], H(d)), ...DIALS.map((x): [string, Voice] => [dialLine(x), H(d)]), ...NUM.slice(1).map((n): [string, Voice] => [n, 'hoot']), [HELLO, 'kid'],
+      ...by([TSAY.phone, TSAY.phoneBye, TSAY.phoneDial, TSAY.phoneEnd], H(d)), ...DIALS.map((x): [string, Voice] => [dialLine(x), H(d)]), ...NUM.slice(1).map((n): [string, Voice] => [n, 'hoot']), [HELLO, 'kid'],
       ...[...CALLS, ...DIALS, DINNER].flatMap(callLines),
     ],
   },
@@ -258,7 +260,7 @@ export const LSAY = {
   contestYes: 'You knew it!',
   contestNo: 'Oh! What a surprise!',
   contestEnd: 'What a great race day!',
-  crown: 'Who gets my crown? Tap them, and look! Then put it on!',
+  crown: 'Who gets my crown? Tap them, and look! Then take the crown, and put it on!',
   crownLook: 'Hmm! Look again!',
   crownEnd: 'And who is the best of all? It is you!',
 };

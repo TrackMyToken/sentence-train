@@ -2,11 +2,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ahead, lessonAhead } from '../engine/ahead';
-import { busy, say, sayLast, sayName, stop } from '../engine/audio';
+import { aside, busy, say, sayLast, sayName, stop } from '../engine/audio';
 import { hold, soon } from '../engine/hold';
 import { stayAwake } from '../engine/mirror';
 import { getProgress, keepPlace, markPlayedToday, update, useProgress, type Place } from '../engine/store';
-import { dueMagic, magicById, magicOf, placeOf, placesOf, spellStory, type Magic, type Which } from '../content/magic';
+import { dueMagic, lateMagic, magicById, magicOf, placeOf, placesOf, spellStory, type Magic, type Which } from '../content/magic';
 import { DAYS } from '../content/course';
 import { firstOf } from '../content/first';
 import { HELP, helpOf, type HelpKey } from '../content/help';
@@ -44,6 +44,8 @@ const others = (pool: Card[], c: Card, n: number) => shuffle(pool.filter((x) => 
 
 /** a little magic words scene; `new` teaches them, `again` asks him to remember them, `play`: he tapped them on the start page */
 const magicStep = (m: Magic, which: Which, how: 'new' | 'again' | 'play'): Step => ({ k: 'scene', label: how === 'again' ? 'recall' : 'magic', caption: how === 'again' ? EXTRA.recall : EXTRA.magic, story: spellStory(m, which, how), magic: how === 'again' ? undefined : m });
+/** the words of an earlier day, but he has never met them: they are taught now, in the place that he knows from that day */
+const lateStep = (m: Magic): Step => ({ k: 'scene', label: 'late', caption: EXTRA.magic, story: spellStory(m, 'day', 'new') });
 /** Hoot says at the beginning what this part is (he cannot read the title yet) */
 const opened = (story: SceneStory, text: string): SceneStory => {
   const b = story.beats[0], hoot = b.do === 'say' && b.who === 'hoot';
@@ -52,26 +54,38 @@ const opened = (story: SceneStory, text: string): SceneStory => {
 /** the first two times Leo answers the friend's first question before him */
 const leoFirst = () => (getProgress().told.talk ?? 0) < 2;
 
+/** by chance, but always the same on the same day: so the start page has loaded just what the lesson takes, and it can begin without internet */
+const lot = (c: Card, day: Day) => {
+  let h = day.n * 7919;
+  for (const x of c.id) h = Math.imul(h ^ (h >>> 13) ^ x.charCodeAt(0), 2654435761);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+};
 /**
  * What he learned before comes back at the start, and he has to find it in his own head: that is what makes it stay.
  * One picture to find, the magic words whose turn it is, and one question.
  */
-function warmUp(day: Day): Step[] {
+function warmUp(day: Day, now: number): Step[] {
   const steps: Step[] = [];
   // review days repeat earlier cards: keep each once
   const earlier = [...new Map(DAYS.filter((d) => d.n < day.n).flatMap((d) => d.cards).map((c) => [c.id, c])).values()];
   if (earlier.length) {
     // the sentences he missed come first, then the ones he has not met for the longest time
     const seen = getProgress().seen;
-    const need = (c: Card) => { const s = seen[c.id]; return s ? s.miss * 2 - s.ok + Math.min(10, (Date.now() - s.at) / 864e5) : 5; };
-    const c = shuffle(earlier).sort((a, b) => need(b) - need(a))[0];
-    steps.push({ k: 'recap', card: c, others: others(earlier, c, 2) });
+    const need = (c: Card) => { const s = seen[c.id]; return s ? s.miss * 2 - s.ok + Math.min(10, (now - s.at) / 864e5) : 5; };
+    const by = (a: Card, b: Card) => lot(a, day) - lot(b, day);
+    const c = [...earlier].sort((a, b) => need(b) - need(a) || by(a, b))[0];
+    steps.push({ k: 'recap', card: c, others: earlier.filter((x) => x.s.id !== c.s.id && x.group === c.group).sort(by).slice(0, 2) });
   }
-  const known = getProgress().magic;
-  for (const m of dueMagic(known)) {
+  const known = getProgress().magic, words: Step[] = [];
+  for (const m of dueMagic(known, now)) {
     const where = m === magicOf(day.n) ? undefined : placeOf(m, known, day.n);
-    if (where) { steps.push(magicStep(m, where, 'again')); break; }
+    if (where) { words.push(magicStep(m, where, 'again')); break; }
   }
+  // words that he has missed come in every second lesson, until he has met them all
+  const late = lateMagic(known, day.n);
+  if (late && (day.n % 2 || !words.length)) words[0] = lateStep(late);
+  steps.push(...words);
   // from Day 22 a friend from an earlier day drops in with one of their questions; before that he says one of yesterday's sentences
   const f = friendOf(day, DAYS);
   const before = DAYS.find((d) => d.n === day.n - 1);
@@ -82,10 +96,10 @@ function warmUp(day: Day): Step[] {
 }
 
 /** today's lesson: a fixed teaching arc with games drawn fresh each time. First what he knows, then something new */
-function plan(day: Day): Step[] {
+function plan(day: Day, now = Date.now()): Step[] {
   const cards = draw(day.cards), word = magicOf(day.n);
   const magic: Step[] = word ? [magicStep(word, 'day', 'new')] : [];
-  const steps: Step[] = [{ k: 'hello' }, ...warmUp(day), { k: 'intro' }];
+  const steps: Step[] = [{ k: 'hello' }, ...warmUp(day, now), { k: 'intro' }];
   if (day.world) {
     // the whole lesson happens in the day's place, with Leo and Mum
     const w = day.world;
@@ -149,10 +163,10 @@ function plan(day: Day): Step[] {
   return steps;
 }
 
-/** the games are drawn anew in every lesson, so a few draws find the pictures of nearly all of them */
+/** The games are drawn anew in every lesson, so a few draws find the pictures of nearly all of them. Tomorrow other old words may have their turn. */
 /** the first page shows all of today at once, so its pictures come before everything else */
 const firstPage = (day: Day) => [DAYS.find((d) => d.n === day.n - 1)?.sticker, day.sticker, magicOf(day.n)?.pic, 'people/leo-point', L.hello, L.helloAgain, L.way, L.fresh, L.known];
-export const fetchLesson = (day: Day, steps = plan(day), at = 0) => lessonAhead(day, [at ? [] : firstPage(day), steps.slice(at, at + 3), firstOf(day), day.intro, day.scene, steps.slice(at + 3, at + 5)], [steps, plan(day), plan(day)]);
+export const fetchLesson = (day: Day, steps = plan(day), at = 0) => lessonAhead(day, [at ? [] : firstPage(day), steps.slice(at, at + 3), firstOf(day), day.intro, day.scene, steps.slice(at + 3, at + 5)], [steps, plan(day, Date.now() + 432e5), plan(day, Date.now() + 864e5)]);
 
 /* He can stop at any time. The place is the name of the game, because the next time the lesson is drawn anew. */
 const nameOf = (s: Step) => (s.k === 'scene' ? s.label : s.k);
@@ -272,17 +286,20 @@ export function SessionScreen({ day, only, visit, spell, fresh, onExit, onRestar
 
   const canPause = !!step && step.k !== 'reward';
   const pause = useCallback(() => { hold(true); setPaused('break'); }, []);
-  const explain = () => { hold(true); setPaused('help'); };
+  /** he cannot read that page: Hoot tells him whom it is for, and how it goes on */
+  const hush = useRef(() => {});
+  const explain = () => { hold(true); setPaused('help'); hush.current(); hush.current = aside(L.grownUp); };
   useEffect(() => {
     // he leaves the app: that is a break too, and he goes on when he is ready
     const left = () => { if (document.visibilityState === 'hidden') { hold(true); setPaused((p) => p || 'break'); } };
     if (canPause) document.addEventListener('visibilitychange', left);
     return () => document.removeEventListener('visibilitychange', left);
   }, [canPause]);
-  useEffect(() => () => hold(false), []);
+  useEffect(() => () => { hush.current(); hold(false); }, []);
   const goOn = () => {
     // when everybody waits for him, he hears the question once more
     const waiting = !busy() && soon() > 2500;
+    hush.current();
     setPaused(false);
     hold(false);
     if (waiting) sayLast();
@@ -338,7 +355,7 @@ export function SessionScreen({ day, only, visit, spell, fresh, onExit, onRestar
         </motion.main>
       </AnimatePresence>
       {paused === 'help' && step && <Explain help={helpOf(helpKey(step))} onGo={goOn} />}
-      {paused === 'break' && <Break onGo={goOn} what={step && { title: helpOf(helpKey(step)).title, onClick: () => setPaused('help') }} tools={[
+      {paused === 'break' && <Break onGo={goOn} what={step && { title: helpOf(helpKey(step)).title, onClick: explain }} tools={[
         ...(whole && at > 1 ? [{ icon: <StartIcon />, label: 'From the start', onClick: () => { stop(); onRestart?.(); } }] : []),
         { icon: '↺', label: 'This game again', onClick: playAgain },
         { icon: '🗺️', label: 'Stop for now', onClick: () => { stop(); onExit(); } },

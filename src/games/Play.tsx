@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { say, sayWord, sfx, stop } from '../engine/audio';
+import { useAgain, useIdle, useStuck } from '../engine/idle';
 import { recordAnswer } from '../engine/store';
 import { L } from '../content/lines';
 import type { Card, Sentence } from '../content/types';
@@ -15,6 +16,8 @@ export function Find({ card, others }: { card: Card; others: Card[] }) {
   const [wrong, setWrong] = useState<string[]>([]);
   const [right, setRight] = useState(false);
   const missed = useRef(false);
+  useAgain(!right && (async () => { if (await talk(L.find)) read(card.s); }));
+  const stuck = useStuck(wrong.length) && !right;
 
   useEffect(() => {
     (async () => { if (await talk(L.find)) read(card.s); })();
@@ -38,7 +41,7 @@ export function Find({ card, others }: { card: Card; others: Card[] }) {
       <Words s={card.s} lit={lit} size="s" nopic={!right} />
       <div className="choices">
         {opts.map((c) => (
-          <motion.button key={c.id} className={`choice ${wrong.includes(c.id) ? 'no' : ''} ${right && c.id === card.id ? 'yes' : ''}`}
+          <motion.button key={c.id} className={`choice ${wrong.includes(c.id) ? 'no' : ''} ${right && c.id === card.id ? 'yes' : ''} ${stuck && c.id === card.id ? 'now9' : ''}`}
             whileTap={{ scale: 0.95 }} animate={wrong.includes(c.id) ? { x: [0, -10, 10, -6, 0] } : {}} onClick={() => tap(c)}>
             <Stage scene={c.scene} small />
           </motion.button>
@@ -73,6 +76,10 @@ export function Train({ card }: { card: Card }) {
   }, [card]);
 
   const same = (a: number, b: number) => s.words[a].t.toLowerCase() === s.words[b].t.toLowerCase();
+  const over = placed >= s.words.length;
+  useAgain(!over && (() => read(s)));
+  // he does not know how to go on: the next word shows itself
+  const idle = useIdle(), show9 = hint >= 0 ? hint : idle && !over ? pool.find((p) => !used.includes(p) && same(p, placed)) ?? -1 : -1;
 
   const tap = async (idx: number) => {
     if (used.includes(idx) || placed >= s.words.length) return;
@@ -110,7 +117,7 @@ export function Train({ card }: { card: Card }) {
       </motion.div>
       <div className="pool">
         {pool.map((idx) => (
-          <motion.div key={idx} animate={shake === idx ? { x: [0, -10, 10, -6, 0] } : hint === idx ? { scale: [1, 1.12, 1] } : {}} transition={hint === idx ? { repeat: Infinity, duration: 0.8 } : {}}>
+          <motion.div key={idx} data-hint={show9 === idx ? '' : undefined} animate={shake === idx ? { x: [0, -10, 10, -6, 0] } : show9 === idx ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={show9 === idx ? { repeat: Infinity, duration: 0.8 } : {}}>
             <WordCard w={s.words[idx]} hidden={used.includes(idx)} onClick={() => tap(idx)} />
           </motion.div>
         ))}
@@ -129,6 +136,8 @@ export function Silly({ card, shown }: { card: Card; shown: Sentence }) {
   const [shakeBtn, setShakeBtn] = useState<'t' | 's' | ''>('');
   const missed = useRef(false);
   const { lit, read } = useReader();
+  useAgain(!over && (async () => { if (await read(shown)) talk(L.silly); }));
+  const stuck = useStuck() && !over;
 
   useEffect(() => {
     (async () => { if (await talk(L.silly)) read(shown); })();
@@ -155,8 +164,8 @@ export function Silly({ card, shown }: { card: Card; shown: Sentence }) {
       <Stage scene={card.scene} />
       <Words s={s} lit={lit} nopic={!over} />
       <div className="tf">
-        <motion.button className="tfb t" whileTap={{ scale: 0.94 }} animate={shakeBtn === 't' ? { x: [0, -10, 10, 0] } : {}} onClick={() => answer(true)}><span>👍</span>True</motion.button>
-        <motion.button className="tfb s" whileTap={{ scale: 0.94 }} animate={shakeBtn === 's' ? { x: [0, -10, 10, 0] } : {}} onClick={() => answer(false)}><span>🤪</span>Silly</motion.button>
+        <motion.button className={`tfb t ${stuck && isTrue ? 'now9' : ''}`} whileTap={{ scale: 0.94 }} animate={shakeBtn === 't' ? { x: [0, -10, 10, 0] } : {}} onClick={() => answer(true)}><span>👍</span>True</motion.button>
+        <motion.button className={`tfb s ${stuck && !isTrue ? 'now9' : ''}`} whileTap={{ scale: 0.94 }} animate={shakeBtn === 's' ? { x: [0, -10, 10, 0] } : {}} onClick={() => answer(false)}><span>🤪</span>Silly</motion.button>
       </div>
     </div>
   );
@@ -182,7 +191,8 @@ export function Talk({ cards, name }: { cards: Card[]; name: string }) {
     setShown(n);
     say(c.s.words.slice(0, n).map((w) => w.t).join(' ') + (n === c.s.words.length ? c.s.end : ''));
   };
-  const hear = async () => { setShown(c.s.words.length); await talk(L.talkHelp, 'happy'); read(c.s); };
+  const hear = async () => { setShown(c.s.words.length); if (await talk(L.talkHelp, 'happy')) read(c.s); };
+  useAgain(!ok && hear);
   const said = async () => {
     stop(); setOk(true); setShown(c.s.words.length); sfx.yay(); recordAnswer(c.id, true);
     await praise(); await read(c.s); await wait(500);

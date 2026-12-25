@@ -1,10 +1,11 @@
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { stop } from '../engine/audio';
+import { useAgain } from '../engine/idle';
 import { askMic } from '../engine/mic';
 import { getProgress, tell } from '../engine/store';
 import { DAYS } from '../content/course';
-import { firstOf } from '../content/first';
+import { gamesWith } from '../content/first';
 import { friendName } from '../content/games';
 import { L } from '../content/lines';
 import { magicOf } from '../content/magic';
@@ -24,7 +25,7 @@ export const WAY: { id: Part; icon: string; name: string }[] = [
   { id: 'magic', icon: '🪄', name: 'Magic words' },
   { id: 'talk', icon: '💬', name: 'Your turn to talk' },
 ];
-const PART: Record<string, Part> = { recap: 'old', recall: 'old', friend: 'old', remember: 'old', intro: 'story', story: 'story', magic: 'magic', talk: 'talk', chat: 'talk', party: 'talk', news: 'talk' };
+const PART: Record<string, Part> = { recap: 'old', recall: 'old', late: 'old', friend: 'old', remember: 'old', intro: 'story', story: 'story', magic: 'magic', talk: 'talk', chat: 'talk', party: 'talk', news: 'talk' };
 /** to which part a step belongs */
 export const partOf = (step: string): Part | undefined => (step === 'hello' || step === 'reward' ? undefined : PART[step] ?? 'games');
 
@@ -33,11 +34,11 @@ export function Hello({ day, parts }: { day: Day; parts: Part[] }) {
   const { talk, done } = useSession();
   const [lit, setLit] = useState<Part | null>(null);
   const host = day.scene?.cast?.host.id, word = magicOf(day.n), before = DAYS.find((d) => d.n === day.n - 1);
-  const card = (firstOf(day)[0] ?? day.cards[0]).s, free = !!day.chat && !!host;
+  const free = !!day.chat && !!host;
   const what: Record<Part, { pic: string; line: string }> = {
     old: { pic: before?.sticker ?? 'icon/star', line: 'A few things from earlier days' },
     story: { pic: host ? `people/${host}-stand` : 'people/mum-stand', line: day.scene?.title ?? day.title },
-    games: { pic: day.sticker, line: `With “${card.words.map((w) => w.t).join(' ')}${card.end}”` },
+    games: { pic: day.sticker, line: gamesWith(day) },
     magic: { pic: word?.pic ?? 'icon/star', line: `“${word?.say}”` },
     talk: { pic: free ? `people/${host}-talk` : 'people/leo-point', line: free ? `${friendName(day)} asks, your child answers` : 'Your child says it alone' },
   };
@@ -60,6 +61,7 @@ export function Hello({ day, parts }: { day: Day; parts: Part[] }) {
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useAgain(() => talk(L.tapStart, 'happy'));
   return (
     <div className="step">
       <ol className="today9">

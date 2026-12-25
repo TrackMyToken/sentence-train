@@ -37,13 +37,13 @@ export const onScreen = (): Promise<void> => new Promise((res) => {
 export const clock = () => (gone ? since : performance.now()) - lost;
 
 const waits = new Set<() => number>();
-/** a little time to wait; a break does not count */
-export const wait = (ms: number): Promise<void> => new Promise((res) => {
+/** a little time to wait; a break does not count. `by`: something small that goes on beside the game, while everybody waits for him */
+export const wait = (ms: number, by?: 'by'): Promise<void> => new Promise((res) => {
   const t = clock(), left = () => t + ms - clock();
   let timer: ReturnType<typeof setTimeout>;
   const run = () => { timer = setTimeout(() => { off(); waits.delete(left); res(); }, Math.max(0, left())); };
   const off = onBreak((g) => { if (g) clearTimeout(timer); else run(); });
-  waits.add(left);
+  if (!by) waits.add(left);
   if (!away()) run();
 });
 /** how soon something goes on by itself (in milliseconds); Infinity: everybody waits for him */

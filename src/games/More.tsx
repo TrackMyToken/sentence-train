@@ -8,8 +8,9 @@ import { MSAY } from '../content/more';
 import { MUM } from '../content/practice';
 import type { GameData, Stop } from '../content/types';
 import { playVoice, say, sfx } from '../engine/audio';
-import { listenBlow } from '../engine/mic';
+import { listenBlow, puffs } from '../engine/mic';
 import { Big, Confetti, Pic, pick, shuffle, wait } from '../ui/kit';
+import { useIdle, useStuck } from '../engine/idle';
 import { Panel, SayIt, useIdeas, useLive, useRounds, useScript, swell, wobble, type GameApi, type Go, type Props } from './rounds';
 import { Mic } from './Talk';
 import { Certificate } from './Certificate';
@@ -82,7 +83,7 @@ function Snow({ d, api }: Props<'snow'>) {
       <Panel q="⛄ Which snowball?" hear={g.hear}>
         <div className="balls9">
           {g.r.options.map((o, i) => (
-            <motion.button key={`${g.n}${o.id}`} aria-label={o.id} initial={{ x: 320, rotate: 540 }} animate={g.won && o.id === g.r.answer ? { x: 0, y: -260, scale: 0.4, rotate: 0 } : { x: 0, y: 0, scale: g.hint && o.id === g.r.answer ? 1.12 : 1, rotate: 0 }} transition={{ duration: 0.7, delay: g.won ? 0 : i * 0.12 }} onClick={() => g.answer(o.id === g.r.answer)}><Pic k={o.art} /></motion.button>
+            <motion.button key={`${g.n}${o.id}`} aria-label={o.id} data-hint={g.hint && o.id === g.r.answer ? '' : undefined} initial={{ x: 320, rotate: 540 }} animate={g.won && o.id === g.r.answer ? { x: 0, y: -260, scale: 0.4, rotate: 0 } : g.hint && o.id === g.r.answer ? { x: 0, y: 0, scale: 1.12, rotate: [-9, 9] } : { x: 0, y: 0, scale: 1, rotate: 0 }} transition={g.hint && o.id === g.r.answer ? { duration: 0.35, repeat: Infinity, repeatType: 'mirror' } : { duration: 0.7, delay: g.won ? 0 : i * 0.12 }} onClick={() => g.answer(o.id === g.r.answer)}><Pic k={o.art} /></motion.button>
           ))}
         </div>
       </Panel>
@@ -93,6 +94,7 @@ function Snow({ d, api }: Props<'snow'>) {
 /** a real little conversation: choose, ask nicely, take it, pay, say thank you */
 function Shop({ d, api }: Props<'shop'>) {
   const s = useScript();
+  const idle = useIdle() > 0;
   const [phase, setPhase] = useState<'choose' | 'ask' | 'pay'>('choose');
   const [item, setItem] = useState<(Stop & { price: number }) | null>(null);
   const [bag, setBag] = useState<string[]>([]);
@@ -138,7 +140,7 @@ function Shop({ d, api }: Props<'shop'>) {
         {bag.map((a, i) => <motion.span key={i} style={{ left: `${10 + i * 25}%` }} initial={{ y: -110, scale: 1.5 }} animate={{ y: 0, scale: 1 }}><Pic k={a} /></motion.span>)}
         <i><Pic k="prop/shopbag" /></i>
       </div>, api.stage)}
-      {phase === 'choose' && <Panel q="🛒 What do you want?">
+      {phase === 'choose' && <Panel q="🛒 What do you want?" free>
         <div className="acts n3">
           {d.shelf.filter((x) => !bag.includes(x.art)).map((x) => <motion.button key={x.name} aria-label={x.name} className={`actb ${item === x ? 'on8' : ''}`} {...nudge} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}
         </div>
@@ -148,7 +150,7 @@ function Shop({ d, api }: Props<'shop'>) {
         <SayIt s={s} onSaid={asked} help={(go) => go(api.kid(item.s))} />
       </Panel>}
       {phase === 'pay' && item && <Panel q="🪙 Pay the coins!">
-        <div className="coins9">{Array.from({ length: item.price }, (_, i) => <motion.button key={i} aria-label={`coin ${i + 1}`} className={i < paid ? 'gone' : ''} {...nudge} onClick={pay}>★</motion.button>)}</div>
+        <div className="coins9">{Array.from({ length: item.price }, (_, i) => <motion.button key={i} aria-label={`coin ${i + 1}`} className={i < paid ? 'gone' : idle && i === paid ? 'now9' : ''} {...nudge} onClick={pay}>★</motion.button>)}</div>
       </Panel>}
     </>
   );
@@ -161,6 +163,7 @@ function Shadow({ d, api }: Props<'shadow'>) {
   const [out, setOut] = useState<string[]>([]);
   const [misses, setMisses] = useState(0);
   const [lit, setLit] = useState(false);
+  const stuck = useStuck(misses);
   const r = d.rounds[n];
   const isIt = r.turn === 'host';
   useEffect(() => {
@@ -202,13 +205,13 @@ function Shadow({ d, api }: Props<'shadow'>) {
       {isIt ? (
         <Panel q="🎩 Yes or no?" hear={() => { if (s.free()) s.run((go) => go(api.host(r.q!))); }}>
           <div className="acts n2">
-            {[true, false].map((y) => <motion.button key={String(y)} aria-label={y ? 'yes' : 'no'} className="actb yes9" {...nudge} {...wobble(misses > 1 && y === r.right)} onClick={() => answer(y)}>{y ? '👍' : '👎'}</motion.button>)}
+            {[true, false].map((y) => <motion.button key={String(y)} aria-label={y ? 'yes' : 'no'} className="actb yes9" {...nudge} {...wobble(stuck && y === r.right)} onClick={() => answer(y)}>{y ? '👍' : '👎'}</motion.button>)}
           </div>
         </Panel>
       ) : (
-        <Panel q="❓ Tap to ask: is it a…?">
+        <Panel q="❓ Tap to ask: is it a…?" again={() => { if (s.free()) s.run((go) => go(api.host(MSAY.shadow))); }}>
           <div className="acts n3">
-            {r.options.map((o) => <motion.button key={n + o.name} aria-label={o.name} className={`actb ${out.includes(o.name) ? 'gone' : ''}`} {...nudge} onClick={() => ask(o.name)}><Pic k={o.art} /></motion.button>)}
+            {r.options.map((o) => <motion.button key={n + o.name} aria-label={o.name} className={`actb ${out.includes(o.name) ? 'gone' : ''}`} {...nudge} {...wobble(stuck && !lit && o.name === r.name)} onClick={() => ask(o.name)}><Pic k={o.art} /></motion.button>)}
           </div>
         </Panel>
       )}
@@ -223,6 +226,7 @@ function ReplyGame({ d, api }: Props<'reply'>) {
   const [sel, setSel] = useState(-1);
   const [misses, setMisses] = useState(0);
   const [phase, setPhase] = useState<'pick' | 'say'>('pick');
+  const stuck = useStuck(misses);
   const r = d.rounds[n];
   const order = useMemo(() => shuffle([0, 1, 2]), [n]); // eslint-disable-line react-hooks/exhaustive-deps
   const up = n / d.rounds.length;
@@ -269,9 +273,9 @@ function ReplyGame({ d, api }: Props<'reply'>) {
         <div className="said9">{r.say}</div>
       </>, api.stage)}
       {phase === 'pick' ? (
-        <Panel q="💬 What do you say?">
+        <Panel q="💬 What do you say?" again={() => { if (s.free()) s.run(async (go) => { if (sel < 0) await go(speak()); await go(api.host(sel < 0 ? MSAY.replyHow : SAY.red)); }); }}>
           <div className="acts n3">
-            {order.map((i) => <motion.button key={`${n}-${i}`} aria-label={r.replies[i][0]} className={`actb say9 ${sel === i ? 'on8' : ''}`} {...nudge} {...wobble(misses > 1 && i === 0)} onClick={() => listen(i)}>{r.replies[i][1]}<b>🔊</b></motion.button>)}
+            {order.map((i) => <motion.button key={`${n}-${i}`} aria-label={r.replies[i][0]} className={`actb say9 ${sel === i ? 'on8' : ''}`} {...nudge} {...wobble(stuck && sel !== 0 && i === 0)} onClick={() => listen(i)}>{r.replies[i][1]}<b>🔊</b></motion.button>)}
           </div>
           <div className="actions">
             <Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(speak())); }}>👂 Again</Big>
@@ -321,6 +325,7 @@ function Trip({ d, api }: Props<'trip'>) {
   const [trail, setTrail] = useState<Stop[]>([]);
   const [misses, setMisses] = useState(0);
   const [lit, setLit] = useState(-1);
+  const stuck = useStuck(misses);
   const at = trail.length;
   const Q = [MSAY.tripFree, MSAY.tripAte, MSAY.tripSaw];
   const begin = (mine: boolean) => s.run(async (go) => {
@@ -349,8 +354,8 @@ function Trip({ d, api }: Props<'trip'>) {
     <>
       {createPortal(<div className="trail9">{[0, 1, 2].map((i) => <motion.span key={`${own}${i}`} className={lit === i ? 'on8' : ''} animate={{ scale: trail[i] ? 1 : 0.6 }}>{trail[i] ? <Pic k={trail[i].art} /> : ['🧭', '🍽️', '👀'][i]}</motion.span>)}</div>, api.stage)}
       {!own && at > 2 ? <Panel q="👂 Listen to the trip!" /> : at < 3 ? (
-        <Panel q={own ? '🎒 Your trip! You choose!' : '👂 Listen to the trip!'} hear={() => { if (s.free()) s.run((go) => go(api.host(own ? Q[at] : d.host[at].s))); }}>
-          <div className="acts n3">{d.stops[at].map((x) => <motion.button key={x.card} aria-label={x.name} className="actb" {...nudge} {...wobble(!own && misses > 1 && x === d.host[at])} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>
+        <Panel q={own ? '🎒 Your trip! You choose!' : '👂 Listen to the trip!'} hear={() => { if (s.free()) s.run((go) => go(api.host(own ? Q[at] : d.host[at].s))); }} free={own}>
+          <div className="acts n3">{d.stops[at].map((x) => <motion.button key={x.card} aria-label={x.name} className="actb" {...nudge} {...wobble(!own && stuck && x === d.host[at])} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>
         </Panel>
       ) : (
         <Panel q="🎤 Tell your trip!">
@@ -499,7 +504,7 @@ function TimeMachine({ d, api }: Props<'time'>) {
         <motion.div className="gate9" animate={{ rotate: at < 0 ? 0 : [0, 360] }} transition={{ duration: 0.6 }}><i />{art && <motion.span key={`${art}${at}`} initial={{ scale: 0.2 }} animate={{ scale: 1 }}><Pic k={at < 0 ? art : `${FRAME[at]}:${art}`} /></motion.span>}</motion.div>
       </>, api.stage)}
       {talk ? <Panel q="🎤 Say it!"><SayIt s={s} onSaid={said} help={(go) => go(api.kid(d.free[pic].all[at]))} /></Panel> : (
-        <Panel q={free ? (pic < 0 ? '🖼️ Pick a picture!' : '🕹️ Pull the lever!') : '🕹️ Pull the lever!'} hear={free ? undefined : g.hear}>
+        <Panel q={free ? (pic < 0 ? '🖼️ Pick a picture!' : '🕹️ Pull the lever!') : '🕹️ Pull the lever!'} hear={free ? () => { if (s.free()) s.run((go) => go(api.host(MSAY.timeFree))); } : g.hear} free={free && pic < 0}>
           {free && <div className="acts n3">{d.free.map((x, i) => <motion.button key={x.art} aria-label={`picture ${i + 1}`} className={`actb ${pic === i ? 'on8' : ''}`} {...nudge} onClick={() => { if (s.free()) { sfx.pop(); setPic(i); } }}><Pic k={x.art} /></motion.button>)}</div>}
           {(!free || pic >= 0) && <Lever at={at} onPull={pull} hint={!free && g.hint ? g.r.when : undefined} />}
         </Panel>
@@ -514,6 +519,7 @@ function Doctor({ d, api }: Props<'doctor'>) {
   const [n, setN] = useState(0);
   const [misses, setMisses] = useState(0);
   const [well, setWell] = useState(false);
+  const stuck = useStuck(misses);
   const p = d.patients[n];
   const opts = useMemo(() => shuffle([...shuffle(d.cures.filter((c) => c.name !== p.cure)).slice(0, 2), d.cures.find((c) => c.name === p.cure)!]), [n]); // eslint-disable-line react-hooks/exhaustive-deps
   const speak = () => say(p.why, { voice: p.voice });
@@ -547,7 +553,7 @@ function Doctor({ d, api }: Props<'doctor'>) {
         <div className="said9">{well ? p.thanks : p.why}</div>
       </>, api.stage)}
       <Panel q="🩺 What can help?" hear={() => { if (s.free()) s.run((go) => go(speak())); }}>
-        <div className="acts n3">{opts.map((c) => <motion.button key={n + c.name} aria-label={c.name} className="actb" {...nudge} {...wobble(misses > 1 && !well && c.name === p.cure)} onClick={() => cure(c.name)}><Pic k={c.art} /></motion.button>)}</div>
+        <div className="acts n3">{opts.map((c) => <motion.button key={n + c.name} aria-label={c.name} className="actb" {...nudge} {...wobble(stuck && !well && c.name === p.cure)} onClick={() => cure(c.name)}><Pic k={c.art} /></motion.button>)}</div>
       </Panel>
     </>
   );
@@ -561,6 +567,7 @@ function Order({ d, api }: Props<'order'>) {
   const [misses, setMisses] = useState(0);
   const [lit, setLit] = useState(-1);
   const [tell, setTell] = useState(false);
+  const stuck = useStuck(misses);
   const steps = d.rounds[n];
   const mixed = useMemo(() => { let m = shuffle([0, 1, 2]); if (m.every((x, i) => x === i)) m = [2, 0, 1]; return m; }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
   const Q = [MSAY.order1, MSAY.order2, MSAY.order3];
@@ -602,7 +609,7 @@ function Order({ d, api }: Props<'order'>) {
         </Panel>
       ) : (
         <Panel q={['🎬 What is first?', '🎬 And then?', '🎬 And last?', '🎬 Watch!'][k]}>
-          <div className="acts n3">{mixed.map((i) => <motion.button key={`${n}${i}`} aria-label={steps[i].name} className={`actb ${i < k ? 'gone' : ''}`} {...nudge} {...wobble(misses > 1 && i === k)} onClick={() => tap(i)}><Pic k={steps[i].art.replace(/^step:\d\|/, '')} /></motion.button>)}</div>
+          <div className="acts n3">{mixed.map((i) => <motion.button key={`${n}${i}`} aria-label={steps[i].name} className={`actb ${i < k ? 'gone' : ''}`} {...nudge} {...wobble(stuck && i === k)} onClick={() => tap(i)}><Pic k={steps[i].art.replace(/^step:\d\|/, '')} /></motion.button>)}</div>
         </Panel>
       )}
     </>
@@ -660,7 +667,7 @@ function Tale({ d, api }: Props<'tale'>) {
         {cur ? <motion.div key={`${mode}${page}`} initial={{ rotateY: 90 }} animate={{ rotateY: 0 }} style={{ transformOrigin: '0 50%' }}><Pic k={cur.art} />{page > 0 && <span><Pic k={book[0].art} /></span>}{page > 2 && <span className="pal"><Pic k={book[2].art} /></span>}<b>{page + 1}</b></motion.div> : <em>📖</em>}
       </div>, api.stage)}
       {mode === 'make' ? (
-        <Panel q={['🦸 Who?', '🏰 Where?', '👀 What did it see?', '🎉 What did they do?', '📖 The end!'][at]} hear={() => { if (s.free() && at < 4) s.run((go) => go(api.host(Q[at]))); }}>
+        <Panel q={['🦸 Who?', '🏰 Where?', '👀 What did it see?', '🎉 What did they do?', '📖 The end!'][at]} hear={() => { if (s.free() && at < 4) s.run((go) => go(api.host(Q[at]))); }} free>
           {at < d.pages.length && <div className="acts n3">{opts[at].map((x) => <motion.button key={x.card} aria-label={x.name} className="actb" {...nudge} onClick={() => choose(x)}><Pic k={x.art} /></motion.button>)}</div>}
         </Panel>
       ) : mode === 'tell' ? (
@@ -703,10 +710,15 @@ function Party({ d, api }: Props<'party'>) {
   useEffect(() => {
     if (phase !== 'blow' || s.busy) return;
     let off: (() => void) | null = null, gone = false, long = 0;
-    listenBlow((v) => { if (!live.current) return; setBlow(v); long = v > 0.35 ? long + 1 : Math.max(0, long - 1); if (long > 5) finish(); }).then((f) => { if (gone) f?.(); else off = f; });
+    const strong = puffs();
+    listenBlow((v) => { if (!live.current) return; setBlow(v); long = strong(v) ? long + 1 : Math.max(0, long - 1); if (long > 5) finish(); }).then((f) => { if (gone) f?.(); else off = f; });
     return () => { gone = true; off?.(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, s.busy]);
+  // a phone that cannot hear him: he blows, and after a while the candles go out all the same
+  const idle = useIdle();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (phase === 'blow' && idle > 1) finish(); }, [idle]);
   const puff = () => { if (phase !== 'blow' || !s.free()) return; sfx.tap(); if (lights > 1) setLights(lights - 1); else finish(); };
   return (
     <>
@@ -723,11 +735,11 @@ function Party({ d, api }: Props<'party'>) {
       </>, api.stage)}
       {phase === 'talk' && <Panel q="💬 Talk with your friend!">
         {ideas.cards}
-        <Mic key={n} disabled={s.busy} onSaid={said} help={ideas.help} />
+        <Mic key={n} disabled={s.busy} onSaid={said} help={ideas.help} nothing={ideas.or(said)} />
         <div className="actions"><Big kind="soft" onClick={() => { if (s.free()) s.run((go) => go(speak(g.turn.q))); }}>🔊 Again</Big><Big kind="yes" onClick={() => { if (s.free()) said(); }}>✅ Said it!</Big></div>
       </Panel>}
       {phase === 'blow' && <Panel q="🎂 Blow the candles out!"><div className="puff9">🌬️</div></Panel>}
-      {phase === 'paper' && <Panel q="🏆 For you!">
+      {phase === 'paper' && <Panel q="🏆 For you!" again={() => {}}>
         <Certificate days={40} />
         <div className="actions"><Big disabled={s.busy} onClick={api.done}>🎉 Hooray!</Big></div>
       </Panel>}

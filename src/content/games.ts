@@ -19,7 +19,7 @@ export const SAY = {
   chest: 'Treasure! Tap, tap, tap the box!',
   taste: 'Do you like it? You choose!',
   tasteEnd: 'Look at all the food you like!',
-  lunch: 'Let’s pack the lunch boxes!',
+  lunch: 'Let’s pack the lunch boxes! Who likes it? Tap him or her!',
   lunchWho: (f: string) => `Who likes ${f}?`,
   lunchEnd: 'Two yummy lunch boxes!',
   ready: 'Ready? Do it now!',
@@ -36,6 +36,7 @@ export const SAY = {
   countdown: 'Five! Four! Three! Two! One! Tap the rocket!',
   fly: 'Wow! We are flying!',
   count: (n: number, one: string, many: string) => `Give me ${NUM[n]} ${n > 1 ? many : one}, please!`,
+  machineHow: 'Tap the size! Then tap the colour!',
   machineFree: 'Now you choose! Make any toy!',
   bus: (a: string, b: string) => `The ${a} and the ${b}, get on the bus!`,
   busIn: 'Who can get on the bus? Listen, and tap two friends!',
@@ -44,7 +45,7 @@ export const SAY = {
   /** when the first one has talked */
   red: 'Is it right? Then tap the red button!',
   missing: 'Look at the table! Remember everything!',
-  gone: 'Oh! What is missing?',
+  gone: 'Oh! What is missing? Tap it!',
   chat: 'Let’s talk! I have three questions for you!',
   chatEnd: 'I love talking with you!',
   /** a friend from an earlier day comes to talk */
@@ -334,7 +335,7 @@ export function gameLines(day: Day): [string, Voice][] {
     day.snacks!.forEach(([one, many, art]) => [1, 2, 3, 4, 5].forEach((n) => { const s = snack(n, one, many, art); out.push([SAY.count(n, one, many), H], [text(s), K], ...s.words.map((w): [string, Voice] => [w.t, 'hoot'])); }));
   }
   if (has('machine')) {
-    out.push([SAY.machineFree, H]);
+    out.push([SAY.machineHow, H], [SAY.machineFree, H]);
     day.cards.forEach((c) => { out.push([makeLine(c), H], [text(c.s), K]); });
     Object.values(day.toy!.make).forEach((s) => out.push([text(s), K]));
     ['big', 'small', ...day.toy!.colours].forEach((w) => out.push([w, 'hoot']));

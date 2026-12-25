@@ -10,7 +10,8 @@ export const ESAY = {
   // 51
   fit: 'Welcome to my shop! Here come my customers! Please help me!',
   fitNext: 'Next, please!',
-  fitMake: 'Can you make it right?',
+  fitMake: 'Can you make it right? Move it with your finger!',
+  fitBlow: 'Blow! Make it cold!',
   fitEnd: 'Everybody is happy! You are a great tailor!',
   right: 'Now it is just right! Thank you!',
   // 52
@@ -38,7 +39,7 @@ export const ESAY = {
   weatherYou: 'And you? Tell me!',
   weatherEnd: 'You are the best weather maker in the world!',
   // 55
-  lock: 'The doors are locked! Listen, and turn the two wheels!',
+  lock: 'The doors are locked! Listen, and turn the two wheels! Then tap the key!',
   lockNo: 'Grrr! The door says no! Listen again!',
   lockYes: 'Click! It is open!',
   lockLast: 'The last door! It only opens with a voice! Say it with me!',
@@ -60,8 +61,10 @@ export const ESAY = {
   filmYou: 'Cut! Now you tell me! What is going to happen?',
   filmEnd: 'What a film! And you are the star!',
   // 58
-  pot: 'Put on your hat! Today we cook a cake!',
+  pot: 'Put on your hat! Today we cook a cake! Listen, and tap the right thing!',
   potion: 'And now a magic soup! Then we can fly!',
+  /** what his hands do */
+  work: { tap: 'Tap, tap, tap!', rub: 'Rub, rub, rub!', stir: 'Round and round!', hold: 'Put your finger on it, and hold it!', push: 'Push it in!', blow: 'Blow, blow, blow!', wait: 'Now wait! Don’t touch it!', say: 'Say the magic word!' } as Record<How, string>,
   potWait: 'No, no! Don’t touch it! Wait!',
   potOwn: 'And now your recipe! Take three things!',
   potSay: 'How do you make it? Tell me! First, then, and last!',
@@ -69,7 +72,7 @@ export const ESAY = {
   potEnd: 'You are a real little witch! I mean, a real little cook!',
   abra: 'Abracadabra!',
   // 59
-  riddle: 'Nobody walks over my bridge without a riddle! What is it?',
+  riddle: 'Nobody walks over my bridge without a riddle! Listen! What is it? Tap it!',
   riddleMore: 'Do you want one more clue?',
   riddleNo: 'Ha ha! No! Listen again!',
   riddleYes: 'Oh! You know it! Here is a piece of my bridge!',
@@ -82,7 +85,7 @@ export const ESAY = {
   riddleEnd: 'The bridge is ready! Come over, my friend!',
   // 60
   show: 'Welcome to the big show! You are the star! Take the microphone, and ask!',
-  showPick: 'What do you want to ask?',
+  showPick: 'What do you want to ask? Tap a picture!',
   showNext: 'Thank you! And here comes the next guest!',
   showYou: 'And now everybody wants to ask you!',
   showEnd: 'Ladies and gentlemen! Sixty days! And now he tells stories in English! Hooray!',
@@ -289,7 +292,7 @@ const WHAT_IS: Record<Extract<Explain, 'fit' | 'heads' | 'whisper' | 'weather' |
     hoot: 'A spider with a needle! Come in!', caption: 'The little tailor!', pics: ['sticker/hat', 'food/soup'],
     build: () => ({ g: 'fit', rounds: shuffle(CUSTOMERS).map(({ thing: t, how, ...c }) => ({ ...c, s: tooMuch(t, how) })) }),
     lines: (d) => [
-      ...by([ESAY.fit, ESAY.fitNext, ESAY.fitMake, ESAY.fitEnd, ...CUSTOMERS.map((c) => c.q)], H(d)),
+      ...by([ESAY.fit, ESAY.fitNext, ESAY.fitMake, ESAY.fitBlow, ESAY.fitEnd, ...CUSTOMERS.map((c) => c.q)], H(d)),
       ...CUSTOMERS.flatMap((c): [string, Voice][] => [...both(d, tooMuch(c.thing, c.how)), ...by([c.low, c.high, ESAY.right], c.voice)]),
     ],
   },
@@ -388,7 +391,7 @@ const WHAT_HAPPENS: Record<Extract<Explain, 'case' | 'film' | 'pot' | 'riddle' |
       own: MINE.map((k) => ({ name: k, art: DOS[k].thing, card: cardOf(day, youDo(DOS[k])), says: [0, 1, 2].map((i) => youDo(DOS[k], i)) })),
     }),
     lines: (d) => [
-      ...by([...RECIPES.flatMap((r) => [r.q, r.ta]), ESAY.potWait, ESAY.potOwn, ESAY.potSay, ESAY.potTa, ESAY.potEnd], H(d)), [ESAY.abra, K(d)],
+      ...by([...RECIPES.flatMap((r) => [r.q, r.ta]), ...Object.values(ESAY.work), ESAY.potWait, ESAY.potOwn, ESAY.potSay, ESAY.potTa, ESAY.potEnd], H(d)), [ESAY.abra, K(d)],
       ...RECIPES.flatMap((r) => r.steps.map((k, i): [string, Voice] => [text(youDo(DOS[k], at(i, r.steps.length))), H(d)])), ...MINE.flatMap((k) => [0, 1, 2].map((i): [string, Voice] => [text(youDo(DOS[k], i)), K(d)])),
     ],
   },

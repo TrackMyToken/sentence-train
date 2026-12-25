@@ -103,6 +103,7 @@ export function Home({ onPlay, onVisit, onMagic, onStickers, onGrownups }: { onP
           {magic.map((m, i) => (
             <button key={m.id} className="wcard9" aria-label={m.say} onClick={() => { tell('words'); onMagic(m.id); }}>
               <span><Pic k={m.pic} /></span><b>{m.say}</b>
+              {!p.magic[m.id] && <em>New</em>}
               {hand === 'words' && i === 0 && <Hand />}
             </button>
           ))}

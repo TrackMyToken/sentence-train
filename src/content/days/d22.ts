@@ -55,7 +55,7 @@ export const d22: Day = {
       ideas: ['sticker/teddy', 'sticker/car My favourite toy is my car!', 'sticker/ball My favourite toy is my ball!'] },
     { q: 'What colour is it? Is it big or small?', art: 'paint/pot-orange', hint: 'It is brown and it is small!', re: 'Beep, boop! I can see it in my head!',
       ideas: ['small:sticker/teddy', 'small:paint/car-red It is red, and it is small!', 'big:paint/ball-blue It is blue, and it is big!'] },
-    { q: 'What toy do you want me to make?', art: 'sticker/gift-closed', hint: 'I want a big blue robot!', re: 'Good idea! I will make it today!',
+    { q: 'I can make a new toy! What do you want?', art: 'sticker/gift-closed', hint: 'I want a big blue robot!', re: 'Good idea! I will make it today!',
       ideas: ['big:sticker/robot', 'small:paint/boat-red I want a small red boat!', 'big:sticker/rocket I want a big rocket!'] },
   ],
   world: P.world('bg/factory', ROOMY),

@@ -1,6 +1,7 @@
 import { motion, type TargetAndTransition, type Transition } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { busy, say, sayWord, sfx } from '../engine/audio';
+import { useIdle } from '../engine/idle';
 import { layout, type Prep, type Spot } from '../content/places';
 import type { Layer, MotionName, Scene, Sentence, Word } from '../content/types';
 
@@ -277,8 +278,10 @@ export function OwlSays({ text, sub, mood, talking, wizard, onOwl, onHelp }: { t
 
 /* ---------- buttons, confetti ---------- */
 export function Big({ children, onClick, kind = 'go', disabled }: { children: ReactNode; onClick: () => void; kind?: 'go' | 'soft' | 'yes' | 'no'; disabled?: boolean }) {
+  // he does nothing: the button to go on shows itself
+  const now = useIdle() > 0 && kind !== 'soft' && !disabled;
   return (
-    <motion.button className={`big ${kind}`} whileTap={{ scale: 0.94, y: 3 }} onClick={onClick} disabled={disabled}>
+    <motion.button className={`big ${kind} ${now ? 'now9' : ''}`} whileTap={{ scale: 0.94, y: 3 }} onClick={onClick} disabled={disabled}>
       {children}
     </motion.button>
   );

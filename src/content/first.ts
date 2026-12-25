@@ -75,3 +75,10 @@ export function firstOf(day: Day): Card[] {
   const cards = [...day.cards, ...(day.review ?? []).flat(), ...DAYS.filter((d) => d.n < day.n).reverse().flatMap((d) => d.cards)];
   return (FIRST[day.n] ?? []).flatMap((t) => cards.find((c) => textOf(c) === t) ?? []);
 }
+
+/** one line for the grown-up on the first page: which sentences the games of today are about */
+export function gamesWith(day: Day): string {
+  if (day.n === 31) return 'With “Here you are!” and “You’re welcome!”';
+  const first = firstOf(day), old = (c: Card) => DAYS.some((d) => d.n < day.n && d.cards.some((k) => textOf(k) === textOf(c)));
+  return first.length > 1 && first.every(old) ? 'With sentences from the last lessons' : `With “${textOf(first[0] ?? day.cards[0])}”`;
+}

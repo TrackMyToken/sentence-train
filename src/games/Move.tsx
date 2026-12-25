@@ -6,6 +6,7 @@ import { PRAISE } from '../content/lines';
 import { MV } from '../content/moves';
 import type { Act, Sentence } from '../content/types';
 import { say, sfx, stop } from '../engine/audio';
+import { useAgain } from '../engine/idle';
 import { askMic, letGo, type EarCtl } from '../engine/mic';
 import { away, onBreak } from '../engine/hold';
 import { openCamera, watchMotion } from '../engine/mirror';
@@ -209,6 +210,8 @@ export function MoveGame({ d, api }: Props<'move'>) {
     (async () => { if (await say(d.up) && on) await say(MV.table); })();
     return () => { on = false; stop(); };
   }, [d.up]);
+
+  useAgain(phase === 'ready' && (async () => { if (await say(d.up) && live.current) say(MV.table); }));
 
   const dance = DANCE[how];
   const timed = phase === 'go' || phase === 'hunt' || phase === 'freeze';
